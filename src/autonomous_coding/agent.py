@@ -26,6 +26,7 @@ AUTO_CONTINUE_DELAY_SECONDS = 3
 
 
 COMPLETION_SIGNAL = "===== DEVELOPMENT COMPLETE ====="
+BLOCKED_SIGNAL = "===== DEVELOPMENT BLOCKED ====="
 
 
 async def run_agent_session(
@@ -97,9 +98,11 @@ async def run_agent_session(
 
         print("\n" + "-" * 70 + "\n")
 
-        # Check for completion signal
+        # Check for completion or blocked signals
         if COMPLETION_SIGNAL in response_text:
             return "complete", response_text
+        if BLOCKED_SIGNAL in response_text:
+            return "blocked", response_text
 
         return "continue", response_text
 
@@ -220,6 +223,16 @@ async def run_autonomous_agent(
             print("\n" + "=" * 70)
             print("  ALL FEATURES COMPLETE!")
             print("=" * 70)
+            print_progress_summary(project_dir)
+            break
+
+        elif status == "blocked":
+            print("\n" + "=" * 70)
+            print("  DEVELOPMENT BLOCKED - Manual intervention required")
+            print("=" * 70)
+            print("\nSome tests require external action (e.g., database migrations,")
+            print("external services, or permission grants). See claude-progress.txt")
+            print("for details on what needs to be done manually.")
             print_progress_summary(project_dir)
             break
 

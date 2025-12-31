@@ -9,20 +9,20 @@ import json
 from pathlib import Path
 
 
-def count_passing_tests(project_dir: Path) -> tuple[int, int]:
+def count_passing_tests(project_dir: Path) -> tuple[int, int, int]:
     """
-    Count passing and total tests in feature_list.json.
+    Count passing, blocked, and total tests in feature_list.json.
 
     Args:
         project_dir: Directory containing feature_list.json
 
     Returns:
-        (passing_count, total_count)
+        (passing_count, blocked_count, total_count)
     """
     tests_file = project_dir / "feature_list.json"
 
     if not tests_file.exists():
-        return 0, 0
+        return 0, 0, 0
 
     try:
         with open(tests_file, "r") as f:
@@ -30,10 +30,11 @@ def count_passing_tests(project_dir: Path) -> tuple[int, int]:
 
         total = len(tests)
         passing = sum(1 for test in tests if test.get("passes", False))
+        blocked = sum(1 for test in tests if test.get("blocked", False))
 
-        return passing, total
+        return passing, blocked, total
     except (json.JSONDecodeError, IOError):
-        return 0, 0
+        return 0, 0, 0
 
 
 def print_session_header(session_num: int, is_initializer: bool) -> None:
@@ -48,10 +49,13 @@ def print_session_header(session_num: int, is_initializer: bool) -> None:
 
 def print_progress_summary(project_dir: Path) -> None:
     """Print a summary of current progress."""
-    passing, total = count_passing_tests(project_dir)
+    passing, blocked, total = count_passing_tests(project_dir)
 
     if total > 0:
         percentage = (passing / total) * 100
-        print(f"\nProgress: {passing}/{total} tests passing ({percentage:.1f}%)")
+        if blocked > 0:
+            print(f"\nProgress: {passing}/{total} tests passing ({percentage:.1f}%), {blocked} blocked")
+        else:
+            print(f"\nProgress: {passing}/{total} tests passing ({percentage:.1f}%)")
     else:
         print("\nProgress: feature_list.json not yet created")

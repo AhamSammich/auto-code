@@ -37,7 +37,15 @@ for the application you're building.
 
 **IMMEDIATELY after counting remaining tests, check if development is complete.**
 
-If the count of `"passes": false` is **0** (zero):
+```bash
+# Count failing tests (not blocked)
+cat feature_list.json | grep '"passes": false' | grep -v '"blocked": true' | wc -l
+
+# Count blocked tests
+cat feature_list.json | grep '"blocked": true' | wc -l
+```
+
+**CASE 1: All tests passing (failing count = 0, blocked count = 0)**
 
 1. **All features are implemented!** Run a quick sanity check:
    - Start the app if not running
@@ -58,7 +66,36 @@ If the count of `"passes": false` is **0** (zero):
 
 3. **DO NOT continue to other steps.** Your work is done.
 
-**If there ARE remaining tests (count > 0), continue to Step 2.**
+**CASE 2: All implementable tests passing, but some blocked (failing count = 0, blocked count > 0)**
+
+Some tests cannot be completed due to environmental factors outside your control (e.g., database migrations need to be applied externally, external services unavailable, port conflicts you cannot resolve).
+
+1. Document blockers in `claude-progress.txt` with specific details
+2. Commit any final changes
+3. **OUTPUT THIS EXACT MESSAGE AND STOP:**
+
+   ```
+   ===== DEVELOPMENT BLOCKED =====
+   All implementable features are complete.
+   Blocked tests require manual intervention:
+   - [List each blocked test and the reason]
+   ================================
+   ```
+
+**CASE 3: Tests still failing (failing count > 0)**
+
+Continue to Step 2 to implement remaining features.
+
+**When to mark a test as "blocked":**
+
+Add `"blocked": true` and `"blocked_reason": "description"` to a test ONLY when:
+- External database migrations need to be applied manually
+- Required external services are unavailable
+- Port conflicts cannot be resolved with available tools
+- MCP tools are not granted permission despite being configured
+- Other environmental factors genuinely outside your control
+
+**DO NOT mark tests as blocked** just because they are difficult or you encountered bugs. Only use blocked for true environmental blockers.
 
 ### STEP 2: START SERVERS (IF NOT RUNNING)
 

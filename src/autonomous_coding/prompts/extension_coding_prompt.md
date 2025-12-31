@@ -89,6 +89,15 @@ Some tests cannot be completed due to environmental factors outside your control
 
 Continue to Step 2 to implement remaining features.
 
+**⚠️ CRITICAL: You MUST NOT output the DEVELOPMENT COMPLETE signal if failing count > 0.**
+Do not rationalize that "all functional features are done" or that remaining tests are "just QA tasks."
+If tests have `"passes": false` and are not marked `"blocked": true`, you must either:
+1. Complete them (make them pass), OR
+2. Mark them as blocked with a valid reason, OR
+3. Continue working on them
+
+**Never declare completion while tests are still failing and unblocked.**
+
 **When to mark a test as "blocked":**
 
 Add `"blocked": true` and `"blocked_reason": "description"` to a test ONLY when:

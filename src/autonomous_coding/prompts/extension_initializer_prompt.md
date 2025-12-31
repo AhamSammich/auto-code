@@ -37,11 +37,18 @@ Before reading the feature spec, explore and understand the existing project:
    - Existing patterns to follow
    - Areas that will be modified
 
-### SECOND: Read the Application Specification
+### SECOND: Check for Application Specification (Optional)
 
-Read `app_spec.txt` in your working directory. This file describes the COMPLETE
-application as it should be when finished. It may describe features that already
-exist in the codebase as well as features that need to be added.
+Check if `app_spec.txt` exists in your working directory:
+```bash
+ls app_spec.txt 2>/dev/null && echo "EXISTS" || echo "NOT FOUND"
+```
+
+**If app_spec.txt EXISTS:** Read it for additional context about the overall vision.
+This file describes the COMPLETE application as it should be when finished.
+
+**If app_spec.txt does NOT exist:** This is fine - rely on codebase analysis and
+features_spec.txt for guidance on what to implement.
 
 ### SECOND-A: Check for Features Specification (IMPORTANT!)
 

@@ -22,13 +22,16 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Build a new app from scratch (greenfield mode)
+  # Build a new app from scratch
   auto-code --spec ./my_app_spec.txt
   auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
 
-  # Add features to an existing project (extend mode)
-  auto-code --spec ./new_features.txt --mode extend
-  auto-code --spec ./features.txt --mode extend --project-dir ./my-project
+  # Extend existing project with specific features
+  auto-code --extend ./features.txt
+  auto-code --extend ./features.txt --project-dir ./my-project
+
+  # Extend using app spec for feature comparison
+  auto-code --extend --spec ./app.txt
 
   # Install Claude Code skills
   auto-code --install-skills
@@ -43,15 +46,16 @@ Authentication:
     parser.add_argument(
         "--spec",
         type=Path,
-        help="Path to the application specification file (required unless --install-skill)",
+        help="Path to the application specification file (required for greenfield mode)",
     )
 
     parser.add_argument(
-        "--mode",
-        type=str,
-        choices=["greenfield", "extend"],
-        default="greenfield",
-        help="Mode: 'greenfield' builds new app, 'extend' adds features to existing project (default: greenfield)",
+        "--extend",
+        nargs="?",
+        const="",  # Used when --extend without path
+        default=None,
+        metavar="FEATURES_SPEC",
+        help="Extend existing project. Optionally specify features spec path.",
     )
 
     parser.add_argument(
@@ -73,13 +77,6 @@ Authentication:
         type=str,
         default=DEFAULT_MODEL,
         help=f"Claude model to use (default: {DEFAULT_MODEL})",
-    )
-
-    parser.add_argument(
-        "--features-spec",
-        type=Path,
-        default=None,
-        help="Path to features specification file (extend mode only). Limits features to those listed.",
     )
 
     parser.add_argument(
@@ -168,32 +165,41 @@ def main() -> None:
         install_skills()
         return
 
-    # Validate spec file is provided
-    if args.spec is None:
-        print("Error: --spec is required")
-        print("Usage: auto-code --spec ./path/to/spec.txt")
-        sys.exit(1)
+    # Determine mode from --extend flag
+    mode = "extend" if args.extend is not None else "greenfield"
+    features_spec_path = None
 
-    # Validate spec file exists
-    if not args.spec.exists():
+    if mode == "extend":
+        # --extend with path = features spec provided
+        if args.extend:  # Non-empty string (path provided)
+            features_spec_path = Path(args.extend)
+            if not features_spec_path.exists():
+                print(f"Error: Features spec not found: {features_spec_path}")
+                sys.exit(1)
+        # --extend without path = needs --spec for comparison
+        elif args.spec is None:
+            print("Error: --extend requires either a features spec path or --spec")
+            print("Usage: auto-code --extend ./features.txt")
+            print("   or: auto-code --extend --spec ./app.txt")
+            sys.exit(1)
+    else:
+        # Greenfield mode requires --spec
+        if args.spec is None:
+            print("Error: --spec is required")
+            print("Usage: auto-code --spec ./path/to/spec.txt")
+            sys.exit(1)
+
+    # Validate spec file exists (if provided)
+    if args.spec is not None and not args.spec.exists():
         print(f"Error: Spec file not found: {args.spec}")
         sys.exit(1)
 
     # Set default project_dir based on mode
     if args.project_dir is None:
-        if args.mode == "extend":
+        if mode == "extend":
             args.project_dir = Path.cwd()
         else:
             args.project_dir = Path("./autonomous_project")
-
-    # Validate --features-spec is only used with extend mode
-    if args.features_spec is not None:
-        if args.mode != "extend":
-            print("Error: --features-spec can only be used with --mode extend")
-            sys.exit(1)
-        if not args.features_spec.exists():
-            print(f"Error: Features spec file not found: {args.features_spec}")
-            sys.exit(1)
 
     # Validate --mcp-config file exists if provided
     if args.mcp_config is not None:
@@ -211,8 +217,8 @@ def main() -> None:
                 spec_path=args.spec,
                 model=args.model,
                 max_iterations=args.max_iterations,
-                mode=args.mode,
-                features_spec_path=args.features_spec,
+                mode=mode,
+                features_spec_path=features_spec_path,
                 mcp_config_path=args.mcp_config,
             )
         )

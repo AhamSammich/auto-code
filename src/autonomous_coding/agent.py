@@ -110,7 +110,7 @@ async def run_agent_session(
 
 async def run_autonomous_agent(
     project_dir: Path,
-    spec_path: Path,
+    spec_path: Optional[Path] = None,
     model: str = "claude-sonnet-4-5-20250929",
     max_iterations: Optional[int] = None,
     mode: str = "greenfield",
@@ -122,7 +122,7 @@ async def run_autonomous_agent(
 
     Args:
         project_dir: Directory for the project
-        spec_path: Path to the application specification file
+        spec_path: Path to the application specification file (optional in extend mode with features_spec)
         model: Claude model to use (default: claude-sonnet-4-5-20250929)
         max_iterations: Maximum number of iterations (None for unlimited)
         mode: "greenfield" (build new app) or "extend" (add to existing project)
@@ -134,7 +134,8 @@ async def run_autonomous_agent(
     print(f"  AUTONOMOUS CODING AGENT - {mode_display} MODE")
     print("=" * 70)
     print(f"\nProject directory: {project_dir}")
-    print(f"Specification: {spec_path}")
+    if spec_path:
+        print(f"Specification: {spec_path}")
     if features_spec_path:
         print(f"Features spec: {features_spec_path}")
     if mcp_config_path:
@@ -176,7 +177,8 @@ async def run_autonomous_agent(
             print("=" * 70)
         print()
         # Copy the user's app spec into the project directory for the agent to read
-        copy_spec_to_project(project_dir, spec_path)
+        if spec_path:
+            copy_spec_to_project(project_dir, spec_path)
         # Copy features spec if provided (extend mode only)
         if features_spec_path:
             copy_features_spec_to_project(project_dir, features_spec_path)

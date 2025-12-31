@@ -17,8 +17,8 @@ ls -la
 # 3. Read codebase analysis from initialization
 cat codebase-analysis.md
 
-# 4. Read the feature specification
-cat app_spec.txt
+# 4. Read the feature specification (if it exists)
+cat app_spec.txt 2>/dev/null || echo "No app_spec.txt - using codebase analysis"
 
 # 5. Read the feature list to see remaining work
 cat feature_list.json | head -50

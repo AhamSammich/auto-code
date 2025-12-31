@@ -6,11 +6,7 @@ A reusable package for running long-running autonomous coding sessions with the 
 
 ## Installation
 
-```bash
-pip install auto-code
-```
-
-Or install from source:
+Install from source:
 ```bash
 pip install -e .
 ```
@@ -51,11 +47,11 @@ auto-code --spec ./my_app_spec.txt
 auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
 
 # EXTENSION MODE - Add features to existing project
-auto-code --spec ./new_features.txt --mode extend
-auto-code --spec ./features.txt --mode extend --project-dir ./my-project
+auto-code --extend ./features.txt
+auto-code --extend ./features.txt --project-dir ./my-project
 
-# EXTENSION MODE with explicit features list
-auto-code --spec ./app_spec.txt --mode extend --features-spec ./features_spec.txt
+# EXTENSION MODE using app spec for comparison
+auto-code --extend --spec ./app.txt
 ```
 
 ### Python Library
@@ -72,19 +68,18 @@ asyncio.run(run_autonomous_agent(
     mode="greenfield"  # default
 ))
 
-# Extension mode - add features to existing project
+# Extension mode - add features with explicit features spec
 asyncio.run(run_autonomous_agent(
     project_dir=Path("."),  # current directory
-    spec_path=Path("./new_features.txt"),
-    mode="extend"
+    mode="extend",
+    features_spec_path=Path("./features.txt")
 ))
 
-# Extension mode with explicit features spec
+# Extension mode - use app spec for comparison
 asyncio.run(run_autonomous_agent(
     project_dir=Path("."),
     spec_path=Path("./app_spec.txt"),
-    mode="extend",
-    features_spec_path=Path("./features_spec.txt")
+    mode="extend"
 ))
 ```
 
@@ -92,26 +87,26 @@ asyncio.run(run_autonomous_agent(
 
 Install the skill for use in Claude Code:
 ```bash
-auto-code --install-skill
+auto-code --install-skills
 ```
 
 Then invoke from Claude Code:
 ```
 /auto-code --spec ./my_spec.txt
+/auto-code --extend ./features.txt
 ```
 
 ## Command Line Options
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `--spec` | Path to application specification file | (required) |
-| `--mode` | `greenfield` (new app) or `extend` (existing project) | `greenfield` |
+| `--spec` | Path to application specification file | (required for greenfield) |
+| `--extend [PATH]` | Enable extension mode. Optionally provide features spec path. | - |
 | `--project-dir` | Directory for the project | `./autonomous_project` (greenfield) or `.` (extend) |
 | `--max-iterations` | Max agent iterations | `20` |
 | `--model` | Claude model to use | `claude-sonnet-4-5-20250929` |
-| `--features-spec` | Path to features specification file (extend mode only) | - |
 | `--mcp-config` | Path to MCP configuration JSON file | - |
-| `--install-skill` | Install Claude Code skill | - |
+| `--install-skills` | Install Claude Code skills | - |
 
 ## How It Works
 
@@ -139,7 +134,7 @@ When using `--mode extend`:
 
 ### Features Specification (Extension Mode)
 
-When using `--features-spec`, you provide an explicit list of features to implement.
+When using `--extend ./features.txt`, you provide an explicit list of features to implement.
 This gives you precise control over what the agent builds.
 
 **Format:** Structured markdown with `##` headers for each feature:
@@ -158,11 +153,11 @@ Allow users to switch between light and dark themes.
 Add ability to export data to PDF format.
 ```
 
-**Without --features-spec:** The agent analyzes the codebase, compares it to `app_spec.txt`,
-and generates a feature list based on what's missing (up to ~20 features).
+**With features spec (`--extend ./features.txt`):** The agent implements ONLY the features
+listed in the file, one entry per `## Section`. No additional recommendations are added.
 
-**With --features-spec:** The agent implements ONLY the features listed in the file,
-one entry per `## Section`. No additional recommendations are added.
+**Without features spec (`--extend --spec ./app.txt`):** The agent analyzes the codebase,
+compares it to `app_spec.txt`, and generates a feature list based on what's missing (up to ~20 features).
 
 ### Session Management
 
@@ -176,7 +171,7 @@ one entry per `## Section`. No additional recommendations are added.
 Configure additional MCP servers (like Supabase, Postgres, etc.) using `--mcp-config`:
 
 ```bash
-auto-code --spec ./spec.txt --mode extend --mcp-config ./mcp.json
+auto-code --extend ./features.txt --mcp-config ./mcp.json
 ```
 
 **Config format** (`mcp.json`):
@@ -317,7 +312,7 @@ Run the autonomous agent loop.
 
 **Parameters:**
 - `project_dir` (Path): Directory for the project
-- `spec_path` (Path): Path to the application specification file
+- `spec_path` (Path, optional): Path to the application specification file. Required for greenfield mode. Optional in extend mode when `features_spec_path` is provided.
 - `model` (str, optional): Claude model to use. Default: `claude-sonnet-4-5-20250929`
 - `max_iterations` (int, optional): Maximum iterations. Default: `20`
 - `mode` (str, optional): `"greenfield"` (new app) or `"extend"` (existing project). Default: `"greenfield"`

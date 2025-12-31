@@ -30,9 +30,12 @@ This skill invokes the `auto-code` Python package to:
 
 ## Prerequisites
 
-The package must be installed:
+The package must be installed from source:
 ```bash
-pip install auto-code
+# Clone and install
+git clone https://github.com/AhamSammich/auto-code.git
+cd auto-code
+pip install -e .
 ```
 
 Authentication is required - set one of:

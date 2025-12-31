@@ -30,8 +30,8 @@ Examples:
   auto-code --spec ./new_features.txt --mode extend
   auto-code --spec ./features.txt --mode extend --project-dir ./my-project
 
-  # Install Claude Code skill
-  auto-code --install-skill
+  # Install Claude Code skills
+  auto-code --install-skills
 
 Authentication:
   Set one of these environment variables:
@@ -90,16 +90,16 @@ Authentication:
     )
 
     parser.add_argument(
-        "--install-skill",
+        "--install-skills",
         action="store_true",
-        help="Install the Claude Code skill to ~/.claude/skills/",
+        help="Install all Claude Code skills to ~/.claude/skills/",
     )
 
     return parser.parse_args()
 
 
-def install_skill() -> None:
-    """Install skill definition to user's Claude skills directory."""
+def install_skills() -> None:
+    """Install all skill definitions to user's Claude skills directory."""
     # Find the skill directory relative to this package
     package_dir = Path(__file__).parent.parent.parent
     skill_source = package_dir / "skill"
@@ -109,20 +109,41 @@ def install_skill() -> None:
         print("If installed via pip, the skill may need to be installed manually.")
         sys.exit(1)
 
-    skill_dest = Path.home() / ".claude" / "skills" / "auto-code"
+    skills_base = Path.home() / ".claude" / "skills"
+    skills_base.mkdir(parents=True, exist_ok=True)
 
-    if skill_dest.exists():
-        print(f"Skill already exists at {skill_dest}")
-        response = input("Overwrite? [y/N]: ").strip().lower()
+    # Find all skill subdirectories (those containing SKILL.md)
+    skill_dirs = [d for d in skill_source.iterdir() if d.is_dir() and (d / "SKILL.md").exists()]
+
+    if not skill_dirs:
+        print("Error: No skills found in package")
+        sys.exit(1)
+
+    # Check for existing skills
+    existing = [d.name for d in skill_dirs if (skills_base / d.name).exists()]
+    if existing:
+        print(f"Skills already exist: {', '.join(existing)}")
+        response = input("Overwrite all? [y/N]: ").strip().lower()
         if response != "y":
             print("Cancelled.")
             return
-        shutil.rmtree(skill_dest)
+        for name in existing:
+            shutil.rmtree(skills_base / name)
 
-    skill_dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(skill_source, skill_dest)
-    print(f"Installed skill to {skill_dest}")
-    print("\nYou can now use /auto-code in Claude Code")
+    # Install each skill
+    installed = []
+    for skill_dir in skill_dirs:
+        dest = skills_base / skill_dir.name
+        shutil.copytree(skill_dir, dest)
+        installed.append(skill_dir.name)
+
+    print(f"Installed {len(installed)} skills to {skills_base}:")
+    for name in installed:
+        print(f"  - {name}")
+    print("\nAvailable commands in Claude Code:")
+    print("  /auto-code           - Run autonomous coding agent")
+    print("  /generate-spec       - Generate app_spec.txt from codebase")
+    print("  /generate-feature-spec - Generate features_spec.txt for extension mode")
 
 
 def check_auth() -> None:
@@ -143,8 +164,8 @@ def main() -> None:
     """Main entry point for the CLI."""
     args = parse_args()
 
-    if args.install_skill:
-        install_skill()
+    if args.install_skills:
+        install_skills()
         return
 
     # Validate spec file is provided

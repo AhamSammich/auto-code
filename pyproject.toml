@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "autonomous-coding"
+name = "auto-code"
 version = "0.1.0"
 description = "Autonomous coding agent for building applications from specifications"
 readme = "README.md"
@@ -35,7 +35,7 @@ dev = [
 ]
 
 [project.scripts]
-autonomous-coding = "autonomous_coding.cli:main"
+auto-code = "autonomous_coding.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/anthropics/claude-quickstarts"

@@ -1,5 +1,5 @@
 ---
-name: autonomous-coding
+name: auto-code
 description: Run an autonomous coding agent that builds applications from specifications. Use when asked to "build an app autonomously", "run autonomous agent", or "create application from spec".
 allowed-tools: Bash(python*), Bash(pip*), Read, Glob
 ---
@@ -12,17 +12,17 @@ Build complete applications from specification files using a multi-session auton
 
 Invoke with a spec file path:
 ```
-/autonomous-coding --spec ./path/to/spec.txt
+/auto-code --spec ./path/to/spec.txt
 ```
 
 With additional options:
 ```
-/autonomous-coding --spec ./spec.txt --project-dir ./output --max-iterations 10
+/auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
 ```
 
 ## How It Works
 
-This skill invokes the `autonomous-coding` Python package to:
+This skill invokes the `auto-code` Python package to:
 1. Read your application specification
 2. Create a feature list with 200+ test cases
 3. Implement features one by one with browser-based verification
@@ -32,7 +32,7 @@ This skill invokes the `autonomous-coding` Python package to:
 
 The package must be installed:
 ```bash
-pip install autonomous-coding
+pip install auto-code
 ```
 
 Authentication is required - set one of:
@@ -44,7 +44,7 @@ Authentication is required - set one of:
 When this skill is triggered, run the following command:
 
 ```bash
-autonomous-coding --spec <spec_path> --project-dir <project_dir>
+auto-code --spec <spec_path> --project-dir <project_dir>
 ```
 
 Replace `<spec_path>` with the user's specification file path.

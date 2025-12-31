@@ -1,5 +1,5 @@
 """
-Command-line interface for autonomous-coding.
+Command-line interface for auto-code.
 """
 
 import argparse
@@ -23,15 +23,15 @@ def parse_args() -> argparse.Namespace:
         epilog="""
 Examples:
   # Build a new app from scratch (greenfield mode)
-  autonomous-coding --spec ./my_app_spec.txt
-  autonomous-coding --spec ./spec.txt --project-dir ./output --max-iterations 10
+  auto-code --spec ./my_app_spec.txt
+  auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
 
   # Add features to an existing project (extend mode)
-  autonomous-coding --spec ./new_features.txt --mode extend
-  autonomous-coding --spec ./features.txt --mode extend --project-dir ./my-project
+  auto-code --spec ./new_features.txt --mode extend
+  auto-code --spec ./features.txt --mode extend --project-dir ./my-project
 
   # Install Claude Code skill
-  autonomous-coding --install-skill
+  auto-code --install-skill
 
 Authentication:
   Set one of these environment variables:
@@ -109,7 +109,7 @@ def install_skill() -> None:
         print("If installed via pip, the skill may need to be installed manually.")
         sys.exit(1)
 
-    skill_dest = Path.home() / ".claude" / "skills" / "autonomous-coding"
+    skill_dest = Path.home() / ".claude" / "skills" / "auto-code"
 
     if skill_dest.exists():
         print(f"Skill already exists at {skill_dest}")
@@ -122,7 +122,7 @@ def install_skill() -> None:
     skill_dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(skill_source, skill_dest)
     print(f"Installed skill to {skill_dest}")
-    print("\nYou can now use /autonomous-coding in Claude Code")
+    print("\nYou can now use /auto-code in Claude Code")
 
 
 def check_auth() -> None:
@@ -150,7 +150,7 @@ def main() -> None:
     # Validate spec file is provided
     if args.spec is None:
         print("Error: --spec is required")
-        print("Usage: autonomous-coding --spec ./path/to/spec.txt")
+        print("Usage: auto-code --spec ./path/to/spec.txt")
         sys.exit(1)
 
     # Validate spec file exists

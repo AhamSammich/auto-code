@@ -7,7 +7,7 @@ A reusable package for running long-running autonomous coding sessions with the 
 ## Installation
 
 ```bash
-pip install autonomous-coding
+pip install auto-code
 ```
 
 Or install from source:
@@ -47,15 +47,15 @@ The agent supports two modes:
 
 ```bash
 # GREENFIELD MODE (default) - Build a new application
-autonomous-coding --spec ./my_app_spec.txt
-autonomous-coding --spec ./spec.txt --project-dir ./output --max-iterations 10
+auto-code --spec ./my_app_spec.txt
+auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
 
 # EXTENSION MODE - Add features to existing project
-autonomous-coding --spec ./new_features.txt --mode extend
-autonomous-coding --spec ./features.txt --mode extend --project-dir ./my-project
+auto-code --spec ./new_features.txt --mode extend
+auto-code --spec ./features.txt --mode extend --project-dir ./my-project
 
 # EXTENSION MODE with explicit features list
-autonomous-coding --spec ./app_spec.txt --mode extend --features-spec ./features_spec.txt
+auto-code --spec ./app_spec.txt --mode extend --features-spec ./features_spec.txt
 ```
 
 ### Python Library
@@ -92,12 +92,12 @@ asyncio.run(run_autonomous_agent(
 
 Install the skill for use in Claude Code:
 ```bash
-autonomous-coding --install-skill
+auto-code --install-skill
 ```
 
 Then invoke from Claude Code:
 ```
-/autonomous-coding --spec ./my_spec.txt
+/auto-code --spec ./my_spec.txt
 ```
 
 ## Command Line Options
@@ -176,7 +176,7 @@ one entry per `## Section`. No additional recommendations are added.
 Configure additional MCP servers (like Supabase, Postgres, etc.) using `--mcp-config`:
 
 ```bash
-autonomous-coding --spec ./spec.txt --mode extend --mcp-config ./mcp.json
+auto-code --spec ./spec.txt --mode extend --mcp-config ./mcp.json
 ```
 
 **Config format** (`mcp.json`):
@@ -236,7 +236,7 @@ This package uses defense-in-depth security (see `security.py`):
 ## Package Structure
 
 ```
-autonomous-coding/
+auto-code/
 ├── pyproject.toml                # Package configuration
 ├── src/autonomous_coding/        # Package source
 │   ├── __init__.py               # Public API

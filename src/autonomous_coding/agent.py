@@ -9,15 +9,23 @@ import asyncio
 from pathlib import Path
 from typing import Optional
 
-from claude_code_sdk import ClaudeSDKClient
+from claude_agent_sdk import ClaudeSDKClient
 
-from client import create_client
-from progress import print_session_header, print_progress_summary
-from prompts import get_initializer_prompt, get_coding_prompt, copy_spec_to_project
+from autonomous_coding.client import create_client
+from autonomous_coding.progress import print_session_header, print_progress_summary
+from autonomous_coding.prompts import (
+    get_initializer_prompt,
+    get_coding_prompt,
+    copy_spec_to_project,
+    copy_features_spec_to_project,
+)
 
 
 # Configuration
 AUTO_CONTINUE_DELAY_SECONDS = 3
+
+
+COMPLETION_SIGNAL = "===== DEVELOPMENT COMPLETE ====="
 
 
 async def run_agent_session(
@@ -36,6 +44,7 @@ async def run_agent_session(
     Returns:
         (status, response_text) where status is:
         - "continue" if agent should continue working
+        - "complete" if all features are done
         - "error" if an error occurred
     """
     print("Sending prompt to Claude Agent SDK...\n")
@@ -87,6 +96,11 @@ async def run_agent_session(
                             print("   [Done]", flush=True)
 
         print("\n" + "-" * 70 + "\n")
+
+        # Check for completion signal
+        if COMPLETION_SIGNAL in response_text:
+            return "complete", response_text
+
         return "continue", response_text
 
     except Exception as e:
@@ -96,48 +110,78 @@ async def run_agent_session(
 
 async def run_autonomous_agent(
     project_dir: Path,
-    model: str,
+    spec_path: Path,
+    model: str = "claude-sonnet-4-5-20250929",
     max_iterations: Optional[int] = None,
+    mode: str = "greenfield",
+    features_spec_path: Optional[Path] = None,
+    mcp_config_path: Optional[Path] = None,
 ) -> None:
     """
     Run the autonomous agent loop.
 
     Args:
         project_dir: Directory for the project
-        model: Claude model to use
+        spec_path: Path to the application specification file
+        model: Claude model to use (default: claude-sonnet-4-5-20250929)
         max_iterations: Maximum number of iterations (None for unlimited)
+        mode: "greenfield" (build new app) or "extend" (add to existing project)
+        features_spec_path: Optional path to features specification (extend mode only)
+        mcp_config_path: Optional path to MCP configuration JSON file
     """
+    mode_display = "GREENFIELD" if mode == "greenfield" else "EXTENSION"
     print("\n" + "=" * 70)
-    print("  AUTONOMOUS CODING AGENT DEMO")
+    print(f"  AUTONOMOUS CODING AGENT - {mode_display} MODE")
     print("=" * 70)
     print(f"\nProject directory: {project_dir}")
+    print(f"Specification: {spec_path}")
+    if features_spec_path:
+        print(f"Features spec: {features_spec_path}")
+    if mcp_config_path:
+        print(f"MCP config: {mcp_config_path}")
     print(f"Model: {model}")
+    print(f"Mode: {mode}")
     if max_iterations:
         print(f"Max iterations: {max_iterations}")
     else:
         print("Max iterations: Unlimited (will run until completion)")
     print()
 
-    # Create project directory
-    project_dir.mkdir(parents=True, exist_ok=True)
+    # Create project directory (for greenfield) or verify it exists (for extend)
+    if mode == "extend":
+        if not project_dir.exists():
+            raise ValueError(f"Project directory does not exist: {project_dir}")
+    else:
+        project_dir.mkdir(parents=True, exist_ok=True)
 
     # Check if this is a fresh start or continuation
     tests_file = project_dir / "feature_list.json"
     is_first_run = not tests_file.exists()
 
     if is_first_run:
-        print("Fresh start - will use initializer agent")
+        if mode == "extend":
+            print("Fresh extension - will analyze existing codebase first")
+            print()
+            print("=" * 70)
+            print("  NOTE: First session analyzes your codebase and creates tasks.")
+            print("  This may take 5-15 minutes. Watch for [Tool: ...] output.")
+            print("=" * 70)
+        else:
+            print("Fresh start - will use initializer agent")
+            print()
+            print("=" * 70)
+            print("  NOTE: First session takes 10-20+ minutes!")
+            print("  The agent is generating 200 detailed test cases.")
+            print("  This may appear to hang - it's working. Watch for [Tool: ...] output.")
+            print("=" * 70)
         print()
-        print("=" * 70)
-        print("  NOTE: First session takes 10-20+ minutes!")
-        print("  The agent is generating 200 detailed test cases.")
-        print("  This may appear to hang - it's working. Watch for [Tool: ...] output.")
-        print("=" * 70)
-        print()
-        # Copy the app spec into the project directory for the agent to read
-        copy_spec_to_project(project_dir)
+        # Copy the user's app spec into the project directory for the agent to read
+        copy_spec_to_project(project_dir, spec_path)
+        # Copy features spec if provided (extend mode only)
+        if features_spec_path:
+            copy_features_spec_to_project(project_dir, features_spec_path)
     else:
-        print("Continuing existing project")
+        print("Continuing existing work")
         print_progress_summary(project_dir)
 
     # Main loop
@@ -155,22 +199,29 @@ async def run_autonomous_agent(
         # Print session header
         print_session_header(iteration, is_first_run)
 
-        # Create client (fresh context)
-        client = create_client(project_dir, model)
+        # Create client (fresh context) with mode-specific settings
+        client = create_client(project_dir, model, mode, mcp_config_path)
 
-        # Choose prompt based on session type
+        # Choose prompt based on session type and mode
         if is_first_run:
-            prompt = get_initializer_prompt()
+            prompt = get_initializer_prompt(mode)
             is_first_run = False  # Only use initializer once
         else:
-            prompt = get_coding_prompt()
+            prompt = get_coding_prompt(mode)
 
         # Run session with async context manager
         async with client:
             status, response = await run_agent_session(client, prompt, project_dir)
 
         # Handle status
-        if status == "continue":
+        if status == "complete":
+            print("\n" + "=" * 70)
+            print("  ALL FEATURES COMPLETE!")
+            print("=" * 70)
+            print_progress_summary(project_dir)
+            break
+
+        elif status == "continue":
             print(f"\nAgent will auto-continue in {AUTO_CONTINUE_DELAY_SECONDS}s...")
             print_progress_summary(project_dir)
             await asyncio.sleep(AUTO_CONTINUE_DELAY_SECONDS)

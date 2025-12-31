@@ -33,6 +33,33 @@ cat feature_list.json | grep '"passes": false' | wc -l
 Understanding the `app_spec.txt` is critical - it contains the full requirements
 for the application you're building.
 
+### STEP 1.5: CHECK FOR COMPLETION (CRITICAL!)
+
+**IMMEDIATELY after counting remaining tests, check if development is complete.**
+
+If the count of `"passes": false` is **0** (zero):
+
+1. **All features are implemented!** Run a quick sanity check:
+   - Start the app if not running
+   - Test 2-3 core features through the browser
+   - Check for console errors
+
+2. **If everything works:**
+   - Update `claude-progress.txt` with: "ALL FEATURES COMPLETE - Development finished"
+   - Commit any final changes
+   - **OUTPUT THIS EXACT MESSAGE AND STOP:**
+
+   ```
+   ===== DEVELOPMENT COMPLETE =====
+   All features in feature_list.json are passing.
+   No further sessions are needed.
+   ================================
+   ```
+
+3. **DO NOT continue to other steps.** Your work is done.
+
+**If there ARE remaining tests (count > 0), continue to Step 2.**
+
 ### STEP 2: START SERVERS (IF NOT RUNNING)
 
 If `init.sh` exists, run it:

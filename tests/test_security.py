@@ -10,7 +10,7 @@ Run with: python test_security.py
 import asyncio
 import sys
 
-from security import (
+from autonomous_coding.security import (
     bash_security_hook,
     extract_commands,
     validate_chmod_command,

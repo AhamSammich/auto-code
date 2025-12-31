@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "autonomous-coding"
+version = "0.1.0"
+description = "Autonomous coding agent for building applications from specifications"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Anthropic", email = "support@anthropic.com"}
+]
+keywords = ["claude", "ai", "coding", "agent", "autonomous"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "claude-agent-sdk>=0.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "ruff>=0.1",
+    "pyright>=1.1",
+]
+
+[project.scripts]
+autonomous-coding = "autonomous_coding.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/anthropics/claude-quickstarts"
+Repository = "https://github.com/anthropics/claude-quickstarts"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/autonomous_coding"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/skill",
+    "/tests",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+src = ["src"]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.10"
+typeCheckingMode = "basic"

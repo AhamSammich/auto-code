@@ -1,5 +1,7 @@
 # Autonomous Coding Agent
 
+> **Note:** This project is a modified fork of the [autonomous-coding quickstart](https://github.com/anthropics/claude-quickstarts/tree/main/autonomous-coding) from [claude-quickstarts](https://github.com/anthropics/claude-quickstarts).
+
 A reusable package for running long-running autonomous coding sessions with the Claude Agent SDK. This package implements a two-agent pattern (initializer + coding agent) that can build complete applications from specifications over multiple sessions.
 
 ## Installation

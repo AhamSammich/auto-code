@@ -10,9 +10,11 @@ import sys
 from pathlib import Path
 
 from autonomous_coding.agent import run_autonomous_agent
-
-
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+from autonomous_coding.providers import (
+    AVAILABLE_PROVIDERS,
+    get_default_provider_name,
+    get_provider,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -22,9 +24,13 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Build a new app from scratch
+  # Build a new app from scratch (using default provider)
   auto-code --spec ./my_app_spec.txt
   auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
+
+  # Use a specific provider
+  auto-code --spec ./spec.txt --provider google
+  auto-code --spec ./spec.txt --provider claude --model claude-sonnet-4-5-20250929
 
   # Extend existing project with specific features
   auto-code --extend ./features.txt
@@ -36,10 +42,14 @@ Examples:
   # Install Claude Code skills
   auto-code --install-skills
 
-Authentication:
-  Set one of these environment variables:
-    ANTHROPIC_API_KEY        - API key from console.anthropic.com
-    CLAUDE_CODE_OAUTH_TOKEN  - OAuth token (run 'claude setup-token')
+Providers:
+  claude  - Claude Agent SDK (default)
+            Auth: ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN
+  google  - Google ADK with Gemini models
+            Auth: GOOGLE_API_KEY
+
+Environment Variables:
+  AUTO_CODE_DEFAULT_PROVIDER  - Set default provider (claude or google)
 """,
     )
 
@@ -73,10 +83,18 @@ Authentication:
     )
 
     parser.add_argument(
+        "--provider",
+        type=str,
+        choices=AVAILABLE_PROVIDERS,
+        default=None,
+        help=f"LLM provider to use (default: from AUTO_CODE_DEFAULT_PROVIDER or 'claude')",
+    )
+
+    parser.add_argument(
         "--model",
         type=str,
-        default=DEFAULT_MODEL,
-        help=f"Claude model to use (default: {DEFAULT_MODEL})",
+        default=None,
+        help="Model to use (default: provider's default model)",
     )
 
     parser.add_argument(
@@ -110,7 +128,9 @@ def install_skills() -> None:
     skills_base.mkdir(parents=True, exist_ok=True)
 
     # Find all skill subdirectories (those containing SKILL.md)
-    skill_dirs = [d for d in skill_source.iterdir() if d.is_dir() and (d / "SKILL.md").exists()]
+    skill_dirs = [
+        d for d in skill_source.iterdir() if d.is_dir() and (d / "SKILL.md").exists()
+    ]
 
     if not skill_dirs:
         print("Error: No skills found in package")
@@ -143,18 +163,34 @@ def install_skills() -> None:
     print("  /generate-feature-spec - Generate features_spec.txt for extension mode")
 
 
-def check_auth() -> None:
-    """Check for authentication credentials."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    oauth_token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
+def check_auth(provider_name: str) -> None:
+    """
+    Check for authentication credentials based on provider.
 
-    if not api_key and not oauth_token:
-        print("Error: No authentication found.")
-        print()
-        print("Set one of these environment variables:")
-        print("  ANTHROPIC_API_KEY        - API key from console.anthropic.com")
-        print("  CLAUDE_CODE_OAUTH_TOKEN  - OAuth token (run 'claude setup-token')")
-        sys.exit(1)
+    Args:
+        provider_name: Name of the provider ('claude' or 'google')
+    """
+    if provider_name == "claude":
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        oauth_token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
+
+        if not api_key and not oauth_token:
+            print("Error: No authentication found for Claude provider.")
+            print()
+            print("Set one of these environment variables:")
+            print("  ANTHROPIC_API_KEY        - API key from console.anthropic.com")
+            print("  CLAUDE_CODE_OAUTH_TOKEN  - OAuth token (run 'claude setup-token')")
+            sys.exit(1)
+
+    elif provider_name == "google":
+        api_key = os.environ.get("GOOGLE_API_KEY")
+
+        if not api_key:
+            print("Error: No authentication found for Google provider.")
+            print()
+            print("Set this environment variable:")
+            print("  GOOGLE_API_KEY  - API key from Google AI Studio")
+            sys.exit(1)
 
 
 def main() -> None:
@@ -207,19 +243,27 @@ def main() -> None:
             print(f"Error: MCP config file not found: {args.mcp_config}")
             sys.exit(1)
 
-    # Check authentication
-    check_auth()
+    # Determine provider
+    provider_name = args.provider or get_default_provider_name()
+    provider_class = get_provider(provider_name)
+
+    # Use provider's default model if not specified
+    model = args.model or provider_class(mode).default_model
+
+    # Check authentication for the selected provider
+    check_auth(provider_name)
 
     try:
         asyncio.run(
             run_autonomous_agent(
                 project_dir=args.project_dir,
                 spec_path=args.spec,
-                model=args.model,
+                model=model,
                 max_iterations=args.max_iterations,
                 mode=mode,
                 features_spec_path=features_spec_path,
                 mcp_config_path=args.mcp_config,
+                provider_name=provider_name,
             )
         )
     except KeyboardInterrupt:

@@ -9,23 +9,42 @@ A reusable package for running long-running autonomous coding sessions with the 
 Install from source:
 ```bash
 pip install -e .
+
+# With Google ADK support
+pip install -e ".[google]"
 ```
 
 ## Prerequisites
 
-**Claude Code CLI:** Install the latest version:
+**Claude Code CLI:** Install the latest version (for Claude provider):
 ```bash
 npm install -g @anthropic-ai/claude-code
 ```
 
-**Authentication:** Set one of these environment variables:
+**ripgrep:** Required for Google provider's glob and grep tools:
 ```bash
+# macOS
+brew install ripgrep
+
+# Ubuntu/Debian
+sudo apt install ripgrep
+
+# Windows (via scoop)
+scoop install ripgrep
+```
+
+**Authentication:** Set environment variables for your chosen provider:
+```bash
+# Claude Provider (default)
 # Option 1: API Key (from console.anthropic.com)
 export ANTHROPIC_API_KEY='your-api-key-here'
 
 # Option 2: OAuth Token (for Claude Pro/Max users)
 export CLAUDE_CODE_OAUTH_TOKEN='your-oauth-token'
 # (Generate with: claude setup-token)
+
+# Google Provider
+export GOOGLE_API_KEY='your-google-api-key'
 ```
 
 ## Usage
@@ -106,6 +125,7 @@ Then invoke from Claude Code:
 | `--max-iterations` | Max agent iterations | `20` |
 | `--model` | Claude model to use | `claude-sonnet-4-5-20250929` |
 | `--mcp-config` | Path to MCP configuration JSON file | - |
+| `--provider` | LLM provider to use (`claude` or `google`) | `claude` |
 | `--install-skills` | Install Claude Code skills | - |
 
 ## How It Works
@@ -207,6 +227,28 @@ auto-code --extend ./features.txt --mcp-config ./mcp.json
 **Environment variables:** Use `${VAR}` syntax in args/env for dynamic values.
 
 The default Puppeteer MCP is always included. Additional MCPs from your config are merged with the defaults.
+
+### Provider Selection
+
+Choose between Claude and Google providers:
+
+```bash
+# Use Claude (default)
+auto-code --spec ./spec.txt
+
+# Use Google Gemini via ADK
+auto-code --spec ./spec.txt --provider google
+```
+
+| Provider | Model Default | Built-in Tools |
+|----------|---------------|----------------|
+| `claude` | `claude-sonnet-4-5-20250929` | Via Claude Agent SDK |
+| `google` | `gemini-3-flash-preview` | read, write, edit, list, glob, grep, bash |
+
+**Google Provider Notes:**
+- Requires `GOOGLE_API_KEY` environment variable
+- Requires `ripgrep` binary for glob/grep tools
+- Install with: `pip install -e ".[google]"`
 
 ## Important Timing Expectations
 

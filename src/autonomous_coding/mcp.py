@@ -22,7 +22,7 @@ def expand_env_vars(value: str) -> str:
     Returns:
         String with environment variables expanded
     """
-    pattern = r'\$\{([^}]+)\}'
+    pattern = r"\$\{([^}]+)\}"
 
     def replace(match: re.Match) -> str:
         var_name = match.group(1)
@@ -39,7 +39,7 @@ def expand_env_vars_in_config(config: Any) -> Any:
         config: Config value (dict, list, or string)
 
     Returns:
-        Config with all ${VAR} patterns expanded
+        Config with ${VAR} patterns expanded
     """
     if isinstance(config, str):
         return expand_env_vars(config)

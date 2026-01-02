@@ -120,6 +120,9 @@ class GoogleProvider(BaseProvider):
         if system_prompt is None:
             system_prompt = self._get_default_system_prompt()
 
+        # Reset process tracker for new session
+        self.process_tracker.reset()
+
         # Build tools list
         tools = self._build_tools(mcp_config)
 
@@ -188,7 +191,7 @@ class GoogleProvider(BaseProvider):
         # Start with built-in tools
         tools: list[Any] = []
         if self._project_dir:
-            tools = create_builtin_tools(self._project_dir)
+            tools = create_builtin_tools(self._project_dir, self.process_tracker)
             print(f"   - Built-in tools: read, write, edit, list, glob, grep, bash")
 
         # Add MCP servers if configured

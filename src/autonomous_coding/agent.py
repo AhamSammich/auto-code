@@ -7,7 +7,6 @@ Core agent interaction functions for running autonomous coding sessions.
 
 import asyncio
 import re
-import subprocess
 from pathlib import Path
 from typing import Optional
 
@@ -42,40 +41,34 @@ COMPLETION_SIGNAL = "===== DEVELOPMENT COMPLETE ====="
 BLOCKED_SIGNAL = "===== DEVELOPMENT BLOCKED ====="
 
 
-def cleanup_dev_servers(project_dir: Path) -> None:
+def cleanup_tracked_processes(provider: BaseProvider) -> None:
     """
-    Kill any dev servers that may still be running.
+    Kill only processes that were spawned during this agent session.
 
-    Looks for common dev server processes (node, npm, vite, next) and kills them.
-    This ensures that backgrounded dev servers started during development are cleaned up.
+    Uses the provider's process tracker to identify processes started
+    by the agent, ensuring we don't kill unrelated user processes.
 
     Args:
-        project_dir: The project directory (used for logging)
+        provider: The LLM provider instance with process tracker
     """
-    dev_processes = ["node", "npm", "vite", "next"]
-    killed_any = False
+    tracker = provider.process_tracker
 
-    for process_name in dev_processes:
-        try:
-            # Use pkill to kill processes by name
-            # -f matches the full command line
-            result = subprocess.run(
-                ["pkill", "-f", process_name],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            # pkill returns 0 if it killed something, 1 if nothing matched
-            if result.returncode == 0:
-                killed_any = True
-                print(f"  Stopped {process_name} processes")
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-            # pkill might not exist on all systems, or might timeout
-            # Just continue with the next process
-            pass
+    if tracker.is_empty():
+        print("  No background processes to clean up")
+        return
 
-    if killed_any:
-        print()
+    results = tracker.cleanup_all()
+
+    killed = [pid for pid, result in results.items() if result == "killed"]
+    already_dead = [pid for pid, result in results.items() if result == "already_dead"]
+
+    if killed:
+        print(f"  Stopped {len(killed)} background process(es)")
+        for pid in killed:
+            print(f"    PID {pid}: terminated")
+
+    if already_dead:
+        print(f"  {len(already_dead)} process(es) already exited")
 
 
 class RateLimitTracker:
@@ -447,10 +440,10 @@ async def run_autonomous_agent(
                 await asyncio.sleep(1)
 
     finally:
-        # Cleanup: Kill any dev servers that were started during development
+        # Cleanup: Kill only processes that were spawned during this session
         # This runs whether the loop completes normally or is interrupted (Ctrl+C)
-        print("\nCleaning up dev servers...")
-        cleanup_dev_servers(project_dir)
+        print("\nCleaning up background processes...")
+        cleanup_tracked_processes(provider)
 
     # Final summary
     print("\n" + "=" * 70)

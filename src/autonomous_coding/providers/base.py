@@ -10,6 +10,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
+from autonomous_coding.process_tracker import ProcessTracker
+
 
 class BaseProvider(ABC):
     """
@@ -128,6 +130,21 @@ class BaseProvider(ABC):
             True if the feature is supported, False otherwise
         """
         return feature in self.supported_features
+
+    @property
+    def process_tracker(self) -> ProcessTracker:
+        """
+        Get the process tracker for this provider.
+
+        Lazily creates a tracker on first access.
+        Used to track background processes spawned during the session.
+
+        Returns:
+            ProcessTracker instance for this provider
+        """
+        if not hasattr(self, "_process_tracker"):
+            self._process_tracker = ProcessTracker()
+        return self._process_tracker
 
     async def __aenter__(self) -> "BaseProvider":
         """Async context manager entry."""

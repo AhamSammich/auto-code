@@ -6,11 +6,14 @@ Provides bash command execution with security validation.
 Uses the existing security module for command allowlisting.
 """
 
+import re
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 from google.adk.tools import FunctionTool
 
+from autonomous_coding.process_tracker import ProcessTracker
 from autonomous_coding.security import (
     ALLOWED_COMMANDS,
     COMMANDS_NEEDING_EXTRA_VALIDATION,
@@ -24,7 +27,6 @@ from autonomous_coding.security import (
 
 from .base import truncate_output, validate_path
 
-
 # Default timeout in seconds
 DEFAULT_TIMEOUT_SECONDS = 120
 
@@ -32,12 +34,16 @@ DEFAULT_TIMEOUT_SECONDS = 120
 MAX_TIMEOUT_SECONDS = 600
 
 
-def create_bash_tool(project_dir: Path) -> FunctionTool:
+def create_bash_tool(
+    project_dir: Path,
+    process_tracker: Optional[ProcessTracker] = None,
+) -> FunctionTool:
     """
     Create a Bash execution tool bound to the given project directory.
 
     Args:
         project_dir: The project directory for workdir validation
+        process_tracker: Optional tracker to record background process PIDs
 
     Returns:
         A FunctionTool instance for executing bash commands
@@ -86,7 +92,7 @@ def create_bash_tool(project_dir: Path) -> FunctionTool:
             cwd = project_dir
 
         # Execute the command synchronously (ADK calls tools from sync context)
-        return _run_command_sync(command, cwd, timeout_seconds)
+        return _run_command_sync(command, cwd, timeout_seconds, process_tracker)
 
     return FunctionTool(bash)
 
@@ -140,7 +146,31 @@ def _validate_command(command: str) -> tuple[bool, str]:
     return True, ""
 
 
-def _run_command_sync(command: str, cwd: Path, timeout_seconds: int) -> str:
+def _is_background_command(command: str) -> bool:
+    """
+    Check if a command runs in the background.
+
+    Args:
+        command: The command string
+
+    Returns:
+        True if the command ends with & (background operator)
+    """
+    # Strip whitespace and check for trailing &
+    stripped = command.rstrip()
+    return stripped.endswith("&") and not stripped.endswith("&&")
+
+
+# Marker for PID extraction from wrapped commands
+_PID_MARKER = "__SPAWNED_PID__:"
+
+
+def _run_command_sync(
+    command: str,
+    cwd: Path,
+    timeout_seconds: int,
+    process_tracker: Optional[ProcessTracker] = None,
+) -> str:
     """
     Execute a bash command synchronously.
 
@@ -148,17 +178,32 @@ def _run_command_sync(command: str, cwd: Path, timeout_seconds: int) -> str:
     because Google ADK FunctionTool calls are made from within an
     already-running async event loop.
 
+    For background commands (ending with &), wraps the command to capture
+    the PID and registers it with the process tracker.
+
     Args:
         command: The command to execute
         cwd: Working directory
         timeout_seconds: Timeout in seconds
+        process_tracker: Optional tracker to record background process PIDs
 
     Returns:
         Combined stdout and stderr output, or error message
     """
+    is_background = _is_background_command(command)
+
+    # Wrap background commands to capture PID
+    if is_background and process_tracker is not None:
+        # Remove trailing & and whitespace
+        base_command = command.rstrip().rstrip("&").rstrip()
+        # Wrap in subshell and capture PID
+        wrapped_command = f"({base_command}) & echo '{_PID_MARKER}'$!"
+    else:
+        wrapped_command = command
+
     try:
         result = subprocess.run(
-            command,
+            wrapped_command,
             shell=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -168,6 +213,15 @@ def _run_command_sync(command: str, cwd: Path, timeout_seconds: int) -> str:
         )
 
         output = result.stdout or ""
+
+        # Extract and register PID from background commands
+        if is_background and process_tracker is not None:
+            pid_match = re.search(rf"{_PID_MARKER}(\d+)", output)
+            if pid_match:
+                pid = int(pid_match.group(1))
+                process_tracker.register(pid)
+                # Clean up the PID marker from output
+                output = re.sub(rf"{_PID_MARKER}\d+\n?", "", output)
 
         # Add return code info if non-zero
         if result.returncode != 0:

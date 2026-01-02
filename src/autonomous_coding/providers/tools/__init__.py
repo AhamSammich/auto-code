@@ -7,7 +7,9 @@ These tools mirror the functionality of Claude Agent SDK's built-in tools.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
+
+from autonomous_coding.process_tracker import ProcessTracker
 
 from .bash import create_bash_tool
 from .edit import create_edit_tool
@@ -18,12 +20,16 @@ from .read import create_read_tool
 from .write import create_write_tool
 
 
-def create_builtin_tools(project_dir: Path) -> list[Any]:
+def create_builtin_tools(
+    project_dir: Path,
+    process_tracker: Optional[ProcessTracker] = None,
+) -> list[Any]:
     """
     Create all built-in tools for the Google ADK provider.
 
     Args:
         project_dir: The project directory for path validation and working directory
+        process_tracker: Optional tracker to record background process PIDs
 
     Returns:
         List of FunctionTool instances for use with Google ADK Agent
@@ -35,7 +41,7 @@ def create_builtin_tools(project_dir: Path) -> list[Any]:
         create_list_tool(project_dir),
         create_glob_tool(project_dir),
         create_grep_tool(project_dir),
-        create_bash_tool(project_dir),
+        create_bash_tool(project_dir, process_tracker),
     ]
 
 

@@ -9,19 +9,23 @@ import asyncio
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from autonomous_coding.mcp import load_mcp_config, merge_mcp_configs
-from autonomous_coding.progress import print_session_header, print_progress_summary
+from autonomous_coding.output import (
+    BaseRenderer,
+    get_renderer,
+    normalize_event,
+)
+from autonomous_coding.progress import print_progress_summary
+from autonomous_coding.prompts import (
+    copy_features_spec_to_project,
+    copy_spec_to_project,
+    get_coding_prompt,
+    get_initializer_prompt,
+)
 from autonomous_coding.providers import get_default_provider_name, get_provider
 from autonomous_coding.providers.base import BaseProvider
-from autonomous_coding.prompts import (
-    get_initializer_prompt,
-    get_coding_prompt,
-    copy_spec_to_project,
-    copy_features_spec_to_project,
-)
-
 
 # Configuration
 AUTO_CONTINUE_DELAY_SECONDS = 3
@@ -187,6 +191,7 @@ async def run_agent_session(
     message: str,
     project_dir: Path,
     rate_limit_tracker: Optional[RateLimitTracker] = None,
+    renderer: Optional[BaseRenderer] = None,
 ) -> tuple[str, str]:
     """
     Run a single agent session using a provider.
@@ -196,6 +201,7 @@ async def run_agent_session(
         message: The prompt to send
         project_dir: Project directory path
         rate_limit_tracker: Optional tracker for rate limit backoff
+        renderer: Optional output renderer (default: PlainTextRenderer)
 
     Returns:
         (status, response_text) where status is:
@@ -204,15 +210,25 @@ async def run_agent_session(
         - "rate_limited" if hit rate limit (will auto-retry)
         - "error" if an error occurred
     """
+    # Use default renderer if not provided
+    if renderer is None:
+        renderer = get_renderer()
+
     print(f"Sending prompt to {provider.name} provider...\n")
 
     try:
-        # Collect response text and show tool use
-        response_text = ""
+        # Collect response text via renderer
         async for event in provider.run(message):
-            response_text += _process_provider_event(event, provider.name)
+            # Normalize provider event to OutputEvent(s)
+            output_events = normalize_event(event, provider.name)
 
-        print("\n" + "-" * 70 + "\n")
+            # Render each normalized event
+            for output_event in output_events:
+                renderer.render(output_event)
+
+        # Get accumulated text from renderer
+        response_text = renderer.get_accumulated_text()
+        renderer.end_session()
 
         # Check for completion or blocked signals
         if COMPLETION_SIGNAL in response_text:
@@ -240,110 +256,6 @@ async def run_agent_session(
         return "error", error_str
 
 
-def _process_provider_event(event: Any, provider_name: str) -> str:
-    """
-    Process a provider event and extract text content.
-
-    Handles different event formats from different providers.
-
-    Args:
-        event: The event from the provider
-        provider_name: Name of the provider for format detection
-
-    Returns:
-        Any text content from the event
-    """
-    response_text = ""
-    event_type = type(event).__name__
-
-    if provider_name == "claude":
-        # Claude SDK events
-        if event_type == "AssistantMessage" and hasattr(event, "content"):
-            for block in event.content:
-                block_type = type(block).__name__
-
-                if block_type == "TextBlock" and hasattr(block, "text"):
-                    response_text += block.text
-                    print(block.text, end="", flush=True)
-                elif block_type == "ToolUseBlock" and hasattr(block, "name"):
-                    print(f"\n[Tool: {block.name}]", flush=True)
-                    if hasattr(block, "input"):
-                        input_str = str(block.input)
-                        if len(input_str) > 200:
-                            print(f"   Input: {input_str[:200]}...", flush=True)
-                        else:
-                            print(f"   Input: {input_str}", flush=True)
-
-        elif event_type == "UserMessage" and hasattr(event, "content"):
-            for block in event.content:
-                block_type = type(block).__name__
-
-                if block_type == "ToolResultBlock":
-                    result_content = getattr(block, "content", "")
-                    is_error = getattr(block, "is_error", False)
-
-                    if "blocked" in str(result_content).lower():
-                        print(f"   [BLOCKED] {result_content}", flush=True)
-                    elif is_error:
-                        error_str = str(result_content)[:500]
-                        print(f"   [Error] {error_str}", flush=True)
-                    else:
-                        print("   [Done]", flush=True)
-
-    elif provider_name == "google":
-        # Google ADK Event structure:
-        # - event.content: Content with parts list
-        # - event.content.parts[]: Part objects with text, function_call, or function_response
-        # - event.author: "user" or "model"
-        # - event.turn_complete: bool indicating end of turn
-
-        if hasattr(event, "content") and event.content is not None:
-            content = event.content
-            parts = getattr(content, "parts", None) or []
-
-            for part in parts:
-                # Handle text content
-                if hasattr(part, "text") and part.text:
-                    response_text += part.text
-                    print(part.text, end="", flush=True)
-
-                # Handle function calls (tool invocations)
-                if hasattr(part, "function_call") and part.function_call:
-                    func_call = part.function_call
-                    func_name = getattr(func_call, "name", "unknown")
-                    func_args = getattr(func_call, "args", {})
-                    print(f"\n[Tool: {func_name}]", flush=True)
-                    if func_args:
-                        args_str = str(func_args)
-                        if len(args_str) > 200:
-                            print(f"   Input: {args_str[:200]}...", flush=True)
-                        else:
-                            print(f"   Input: {args_str}", flush=True)
-
-                # Handle function responses (tool results)
-                if hasattr(part, "function_response") and part.function_response:
-                    func_response = part.function_response
-                    func_name = getattr(func_response, "name", "unknown")
-                    response_content = getattr(func_response, "response", {})
-                    # Check for errors or blocked status
-                    response_str = str(response_content)
-                    if (
-                        "error" in response_str.lower()
-                        or "blocked" in response_str.lower()
-                    ):
-                        print(
-                            f"   [{func_name}] Error: {response_str[:200]}", flush=True
-                        )
-                    else:
-                        print(f"   [{func_name}] Done", flush=True)
-
-        # Show turn completion indicator
-        if hasattr(event, "turn_complete") and event.turn_complete:
-            print("\n[Turn complete]", flush=True)
-
-    return response_text
-
-
 async def run_autonomous_agent(
     project_dir: Path,
     spec_path: Optional[Path] = None,
@@ -353,6 +265,7 @@ async def run_autonomous_agent(
     features_spec_path: Optional[Path] = None,
     mcp_config_path: Optional[Path] = None,
     provider_name: Optional[str] = None,
+    renderer: Optional[BaseRenderer] = None,
 ) -> None:
     """
     Run the autonomous agent loop.
@@ -366,7 +279,11 @@ async def run_autonomous_agent(
         features_spec_path: Optional path to features specification (extend mode only)
         mcp_config_path: Optional path to MCP configuration JSON file
         provider_name: LLM provider to use (default: from env or 'claude')
+        renderer: Output renderer (default: PlainTextRenderer)
     """
+    # Use default renderer if not provided
+    if renderer is None:
+        renderer = get_renderer()
     # Get provider
     provider_name = provider_name or get_default_provider_name()
     provider_class = get_provider(provider_name)
@@ -458,14 +375,18 @@ async def run_autonomous_agent(
                 print("To continue, run the script again without --max-iterations")
                 break
 
-            # Print session header
-            print_session_header(iteration, is_first_run)
-
             # Create fresh provider session for each iteration
             await provider.create_session(
                 project_dir=project_dir,
                 model=model,
                 mcp_config=mcp_config,
+            )
+
+            # Reset renderer for new session (before is_first_run changes)
+            renderer.reset()
+            renderer.start_session(
+                iteration,
+                "INITIALIZER" if is_first_run else "CODING AGENT",
             )
 
             # Choose prompt based on session type and mode
@@ -478,7 +399,7 @@ async def run_autonomous_agent(
             # Run session with async context manager
             async with provider:
                 status, response = await run_agent_session(
-                    provider, prompt, project_dir, rate_limit_tracker
+                    provider, prompt, project_dir, rate_limit_tracker, renderer
                 )
 
             # Handle status

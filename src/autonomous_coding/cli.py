@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from autonomous_coding.agent import run_autonomous_agent
+from autonomous_coding.output import get_available_renderers, get_renderer
 from autonomous_coding.providers import (
     AVAILABLE_PROVIDERS,
     get_default_provider_name,
@@ -87,7 +88,7 @@ Environment Variables:
         type=str,
         choices=AVAILABLE_PROVIDERS,
         default=None,
-        help=f"LLM provider to use (default: from AUTO_CODE_DEFAULT_PROVIDER or 'claude')",
+        help="LLM provider to use (default: from AUTO_CODE_DEFAULT_PROVIDER or 'claude')",
     )
 
     parser.add_argument(
@@ -108,6 +109,14 @@ Environment Variables:
         "--install-skills",
         action="store_true",
         help="Install all Claude Code skills to ~/.claude/skills/",
+    )
+
+    parser.add_argument(
+        "--output",
+        type=str,
+        choices=get_available_renderers(),
+        default="plain",
+        help="Output format: plain (default), rich (colors/boxes), json (machine-readable)",
     )
 
     return parser.parse_args()
@@ -253,6 +262,9 @@ def main() -> None:
     # Check authentication for the selected provider
     check_auth(provider_name)
 
+    # Create output renderer
+    renderer = get_renderer(args.output)
+
     try:
         asyncio.run(
             run_autonomous_agent(
@@ -264,6 +276,7 @@ def main() -> None:
                 features_spec_path=features_spec_path,
                 mcp_config_path=args.mcp_config,
                 provider_name=provider_name,
+                renderer=renderer,
             )
         )
     except KeyboardInterrupt:

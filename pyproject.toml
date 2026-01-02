@@ -30,14 +30,19 @@ dependencies = [
 google = [
     "google-adk>=0.1.0",
 ]
+rich = [
+    "rich>=13.0",
+]
 dev = [
     "pytest>=7.0",
     "pytest-asyncio>=0.21",
     "ruff>=0.1",
     "pyright>=1.1",
+    "rich>=13.0",
 ]
 all = [
     "auto-code[google]",
+    "auto-code[rich]",
 ]
 
 [project.scripts]

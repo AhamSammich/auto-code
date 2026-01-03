@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
+from autonomous_coding.cleanup import perform_cleanup
 from autonomous_coding.mcp import load_mcp_config, merge_mcp_configs
 from autonomous_coding.output import (
     BaseRenderer,
@@ -259,6 +260,8 @@ async def run_autonomous_agent(
     mcp_config_path: Optional[Path] = None,
     provider_name: Optional[str] = None,
     renderer: Optional[BaseRenderer] = None,
+    cleanup: bool = True,
+    debug_log: bool = False,
 ) -> None:
     """
     Run the autonomous agent loop.
@@ -273,6 +276,8 @@ async def run_autonomous_agent(
         mcp_config_path: Optional path to MCP configuration JSON file
         provider_name: LLM provider to use (default: from env or 'claude')
         renderer: Output renderer (default: PlainTextRenderer)
+        cleanup: Whether to run cleanup after completion (default: True)
+        debug_log: Whether to save agent output log (default: False)
     """
     # Use default renderer if not provided
     if renderer is None:
@@ -357,6 +362,7 @@ async def run_autonomous_agent(
     # Main loop
     iteration = 0
     rate_limit_tracker = RateLimitTracker()
+    final_status = "unknown"
 
     try:
         while True:
@@ -398,6 +404,7 @@ async def run_autonomous_agent(
             # Handle status
             if status == "complete":
                 rate_limit_tracker.reset()  # Reset on success
+                final_status = "complete"
                 print("\n" + "=" * 70)
                 print("  ALL FEATURES COMPLETE!")
                 print("=" * 70)
@@ -406,18 +413,25 @@ async def run_autonomous_agent(
 
             elif status == "blocked":
                 rate_limit_tracker.reset()  # Reset on success
+                final_status = "blocked"
                 print("\n" + "=" * 70)
                 print("  DEVELOPMENT BLOCKED - Manual intervention required")
                 print("=" * 70)
-                print("\nSome tests require external action (e.g., database migrations,")
-                print("external services, or permission grants). See claude-progress.txt")
+                print(
+                    "\nSome tests require external action (e.g., database migrations,"
+                )
+                print(
+                    "external services, or permission grants). See claude-progress.txt"
+                )
                 print("for details on what needs to be done manually.")
                 print_progress_summary(project_dir)
                 break
 
             elif status == "continue":
                 rate_limit_tracker.reset()  # Reset on success
-                print(f"\nAgent will auto-continue in {AUTO_CONTINUE_DELAY_SECONDS}s...")
+                print(
+                    f"\nAgent will auto-continue in {AUTO_CONTINUE_DELAY_SECONDS}s..."
+                )
                 print_progress_summary(project_dir)
                 await asyncio.sleep(AUTO_CONTINUE_DELAY_SECONDS)
 
@@ -464,3 +478,17 @@ async def run_autonomous_agent(
     print("-" * 70)
 
     print("\nDone!")
+
+    # Run cleanup if enabled and we have a completion status
+    if cleanup and final_status in ("complete", "blocked"):
+        log_content = renderer.get_accumulated_text() if debug_log else None
+        perform_cleanup(
+            project_dir=project_dir,
+            debug_log=debug_log,
+            log_content=log_content,
+            sessions=iteration,
+            mode=mode,
+            provider=provider_name or "claude",
+            model=model or "unknown",
+            status=final_status,
+        )

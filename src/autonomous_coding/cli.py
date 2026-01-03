@@ -40,6 +40,15 @@ Examples:
   # Extend using app spec for feature comparison
   auto-code --extend --spec ./app.txt
 
+  # Default behavior - cleanup after completion
+  auto-code --spec ./my_app_spec.txt
+
+  # Disable cleanup - keep all files in project directory
+  auto-code --spec ./my_app_spec.txt --no-cleanup
+
+  # Save debug log for troubleshooting
+  auto-code --spec ./my_app_spec.txt --debug-log
+
   # Install Claude Code skills
   auto-code --install-skills
 
@@ -117,6 +126,18 @@ Environment Variables:
         choices=get_available_renderers(),
         default="plain",
         help="Output format: plain (default), rich (colors/boxes), json (machine-readable)",
+    )
+
+    parser.add_argument(
+        "--no-cleanup",
+        action="store_true",
+        help="Disable automatic cleanup of session files (default: cleanup enabled)",
+    )
+
+    parser.add_argument(
+        "--debug-log",
+        action="store_true",
+        help="Save agent output to .auto-code/<timestamp>/agent_output.log for debugging",
     )
 
     return parser.parse_args()
@@ -277,6 +298,8 @@ def main() -> None:
                 mcp_config_path=args.mcp_config,
                 provider_name=provider_name,
                 renderer=renderer,
+                cleanup=not args.no_cleanup,
+                debug_log=args.debug_log,
             )
         )
     except KeyboardInterrupt:

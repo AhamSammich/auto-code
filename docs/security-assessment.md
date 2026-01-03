@@ -51,11 +51,15 @@ The security model uses **defense in depth** with multiple layers:
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## Layer 1: Dangerous Pattern Blocking
+## Layer 1: Dangerous Pattern Blocking (DISABLED)
 
-Before any command parsing, the raw command string is checked for patterns that could bypass security:
+**NOTE:** This layer is currently DISABLED. Subshell and redirection pattern blocking
+has been commented out in `security.py` to reduce false positives and improve
+agent usability. The OS-level sandbox (Layer 4) provides sufficient protection.
 
-### Blocked Patterns
+### Blocked Patterns (Reference Only)
+
+The following patterns WOULD be blocked if this layer were enabled:
 
 | Pattern | Example | Risk |
 |---------|---------|------|
@@ -68,7 +72,21 @@ Before any command parsing, the raw command string is checked for patterns that 
 | `2>` | `cmd 2> /dev/null` | Stderr redirect |
 | `&>` | `cmd &> file` | Combined stdout/stderr redirect |
 
-### Implementation
+### Why Disabled
+
+Pattern blocking was overly restrictive and blocked legitimate development workflows:
+- Saving build logs: `npm run build > build.log`
+- Capturing test output: `npm test > results.txt`
+- Simple shell operations: `ls `pwd``
+
+Since dangerous commands (`curl`, `wget`, `bash`, `sh`, etc.) are already blocked
+by the allowlist (Layer 2), the sandbox (Layer 4) provides adequate protection
+for the project directory.
+
+To re-enable this layer, uncomment the pattern checks in `check_dangerous_patterns()`
+in `security.py` and update `test_security.py`.
+
+### Implementation (Reference)
 
 ```python
 DANGEROUS_SHELL_PATTERNS = [
@@ -206,7 +224,7 @@ The security model is validated by comprehensive tests in `tests/test_security.p
 
 | Test Category | Coverage |
 |---------------|----------|
-| Pattern blocking | Subshells, backticks, process substitution, redirections |
+| Pattern blocking | **DISABLED** - See note in Layer 1 |
 | Command allowlist | Allowed commands pass, blocked commands fail |
 | `pkill` validation | Dev processes allowed, others blocked |
 | `chmod` validation | `+x` modes allowed, numeric modes blocked |
@@ -231,3 +249,4 @@ The security model is validated by comprehensive tests in `tests/test_security.p
 | 2026-01-01 | Removed `bash`, `sh`, `python`, `node`, `awk`, `xargs`, `env` from allowlist |
 | 2026-01-01 | Added `find -exec` validation |
 | 2026-01-01 | Added redirection blocking |
+| 2026-01-02 | **DISABLED** subshell and redirection pattern blocking - sandbox provides sufficient protection |

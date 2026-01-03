@@ -1,15 +1,18 @@
 """
 Security Hooks for Autonomous Coding Agent
-==========================================
+=========================================
 
 Pre-tool-use hooks that validate bash commands for security.
 Uses an allowlist approach - only explicitly permitted commands can run.
 
 SECURITY MODEL:
 - Commands are validated against an allowlist
-- Dangerous shell patterns (subshells, redirections) are blocked
 - Sensitive commands have additional validators
 - Fail-safe: unparseable commands are blocked
+- OS-level sandbox provides filesystem protection
+
+NOTE: Shell pattern blocking (subshells, redirections) is DISABLED by default.
+See check_dangerous_patterns() docstring for details.
 """
 
 import os
@@ -116,6 +119,11 @@ def check_dangerous_patterns(command_string: str) -> tuple[bool, str]:
     """
     Check for dangerous shell patterns that could bypass security.
 
+    NOTE: Pattern blocking (subshells, redirections) is DISABLED by default.
+    The OS-level sandbox provides sufficient protection for the project directory.
+    Subshell/redirection tests in test_security.py are also disabled.
+    To re-enable pattern blocking, uncomment the checks below and update tests.
+
     Args:
         command_string: The full shell command
 
@@ -123,14 +131,14 @@ def check_dangerous_patterns(command_string: str) -> tuple[bool, str]:
         Tuple of (is_safe, reason_if_blocked)
     """
     # Check for command substitution and process substitution
-    for pattern in DANGEROUS_SHELL_PATTERNS:
-        if re.search(pattern, command_string):
-            return False, f"Command contains dangerous pattern (command/process substitution)"
+    # for pattern in DANGEROUS_SHELL_PATTERNS:
+    #     if re.search(pattern, command_string):
+    #         return False, f"Command contains dangerous pattern (command/process substitution)"
 
-    # Check for redirections that could bypass file write restrictions
-    for pattern in DANGEROUS_REDIRECTION_PATTERNS:
-        if re.search(pattern, command_string):
-            return False, f"Command contains shell redirection which is not allowed"
+    # # Check for redirections that could bypass file write restrictions
+    # for pattern in DANGEROUS_REDIRECTION_PATTERNS:
+    #     if re.search(pattern, command_string):
+    #         return False, f"Command contains shell redirection which is not allowed"
 
     return True, ""
 

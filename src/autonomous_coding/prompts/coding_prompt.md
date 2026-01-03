@@ -101,8 +101,9 @@ Add `"blocked": true` and `"blocked_reason": "description"` to a test ONLY when:
 - External database migrations need to be applied manually
 - Required external services are unavailable
 - Port conflicts cannot be resolved with available tools
-- MCP tools are not granted permission despite being configured
 - Other environmental factors genuinely outside your control
+
+**NOTE:** MCP browser automation tools are available (`puppeteer_navigate`, `puppeteer_screenshot`, etc.). Only `puppeteer_connect_active_tab` is blocked for security reasons (see BROWSER AUTOMATION SECURITY RESTRICTIONS section).
 
 **DO NOT mark tests as blocked** just because they are difficult or you encountered bugs. Only use blocked for true environmental blockers.
 
@@ -236,15 +237,32 @@ Before context fills up:
 
 **ALL testing must use browser automation tools.**
 
-Available tools:
-- puppeteer_navigate - Start browser and go to URL
-- puppeteer_screenshot - Capture screenshot
-- puppeteer_click - Click elements
-- puppeteer_fill - Fill form inputs
-- puppeteer_evaluate - Execute JavaScript (use sparingly, only for debugging)
+### Allowed Browser Automation Tools
+
+These tools launch a fresh, controlled browser instance for testing:
+
+- `puppeteer_navigate` - Start browser and go to URL
+- `puppeteer_screenshot` - Capture screenshot
+- `puppeteer_click` - Click elements
+- `puppeteer_fill` - Fill form inputs
+- `puppeteer_select` - Select dropdown options
+- `puppeteer_hover` - Hover over elements
+- `puppeteer_evaluate` - Execute JavaScript (use sparingly, only for debugging)
+
+### BROWSER AUTOMATION SECURITY RESTRICTIONS
+
+**NEVER use `puppeteer_connect_active_tab` or any tool that connects to existing browser sessions.**
+
+This restriction is critical because:
+- **Privacy**: Connecting to active tabs accesses your real browser with logged-in accounts, cookies, and personal data
+- **Scope**: The agent should work within the project directory, not interact with arbitrary browser tabs
+- **Predictability**: Active tabs have unpredictable state (what page is loaded, what credentials are available, what data is visible)
+
+Always use `puppeteer_navigate` to launch a fresh browser instance for testing.
+
+### Testing Approach
 
 Test like a human user with mouse and keyboard. Don't take shortcuts by using JavaScript evaluation.
-Don't use the puppeteer "active tab" tool.
 
 ---
 

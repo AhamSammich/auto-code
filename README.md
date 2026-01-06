@@ -49,35 +49,115 @@ export GOOGLE_API_KEY='your-google-api-key'
 
 ## Usage
 
-### Modes
-
-The agent supports two modes:
-
-| Mode | Use Case | Filesystem Access |
-|------|----------|-------------------|
-| `greenfield` (default) | Build a new application from scratch | Restricted to project directory |
-| `extend` | Add features to an existing project | Read access to entire project |
-
-### Command Line
+### Quick Start
 
 ```bash
-# GREENFIELD MODE (default) - Build a new application
-auto-code --spec ./my_app_spec.txt
-auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
+# Build a new application
+auto-code build ./my_app_spec.txt
 
-# EXTENSION MODE - Add features to existing project
-auto-code --extend ./features.txt
-auto-code --extend ./features.txt --project-dir ./my-project
+# Add features to existing project
+auto-code extend ./features.txt
 
-# EXTENSION MODE using app spec for comparison
-auto-code --extend --spec ./app.txt
-
-# With output options
-auto-code --spec ./my_app_spec.txt --output rich      # Colored output
-auto-code --spec ./my_app_spec.txt --output json       # Machine-readable JSON
-auto-code --spec ./my_app_spec.txt --no-cleanup        # Keep session files
-auto-code --spec ./my_app_spec.txt --debug-log         # Save debug log
+# Create isolated worktree for testing
+auto-code worktree ../experiment --run
 ```
+
+### Commands
+
+| Command | Description |
+|---------|-------------|
+| `build` | Build a new application from scratch (greenfield mode) |
+| `extend` | Add features to an existing project |
+| `worktree` | Create an isolated git worktree with dependencies installed |
+| `install` | Install Claude Code skills |
+| `version` | Show version information |
+
+### Build Command (Greenfield Mode)
+
+Build a new application from a specification:
+
+```bash
+# Basic usage
+auto-code build ./spec.txt
+
+# Custom output directory
+auto-code build ./spec.txt -o ./my-project
+
+# Limit sessions and use rich output
+auto-code build ./spec.txt -n 10 --format rich
+
+# With MCP servers
+auto-code build ./spec.txt --mcp-config ./mcp.json
+```
+
+**Options:**
+- `-o, --output DIR` - Output directory (default: `./autonomous_project`)
+- `-n, --max-sessions N` - Maximum sessions (default: unlimited)
+- `--provider` - LLM provider: `claude` (default) or `google`
+- `--model` - Specific model to use
+- `--mcp-config FILE` - MCP configuration file
+- `--format` - Output format: `rich` (default), `plain`, or `json`
+- `--no-cleanup` - Keep session files
+- `--debug-log` - Save debug output
+
+### Extend Command
+
+Add features to an existing project:
+
+```bash
+# With features specification
+auto-code extend ./features.txt
+
+# In specific project directory
+auto-code extend ./features.txt -p ./my-project
+
+# Using app spec for comparison (generates feature list)
+auto-code extend --app-spec ./app.txt
+
+# With options
+auto-code extend ./features.txt -n 5 --format rich
+```
+
+**Options:**
+- `-p, --project DIR` - Project directory (default: current directory)
+- `--app-spec FILE` - Original app spec for comparison
+- Same common options as `build` command
+
+### Worktree Command
+
+Create an isolated git worktree for autonomous coding:
+
+```bash
+# Basic usage - auto-detects spec file
+auto-code worktree ../my-feature
+
+# Copy additional files
+auto-code worktree ./experiment --include .env,.mcp_config.json
+
+# Custom branch name
+auto-code worktree ./new-feature --branch feature/my-feature
+
+# Skip dependency installation
+auto-code worktree ./quick-test --no-deps --no-venv
+
+# Auto-run agent after setup
+auto-code worktree ../experiment --run
+```
+
+**What it does:**
+1. Creates a new git worktree with auto-generated branch name
+2. Copies spec file and any additional files you specify
+3. Installs dependencies (npm/pnpm/bun/deno)
+4. Sets up Python venv and installs auto-code
+5. Optionally launches the agent immediately
+
+**Options:**
+- `--include FILES` - Comma-separated files/dirs to copy
+- `--spec FILE` - Spec file (auto-detected if not specified)
+- `--branch NAME` - Custom branch name
+- `--no-deps` - Skip dependency installation
+- `--no-venv` - Skip Python venv creation
+- `--run` - Auto-run agent after setup
 
 ### Python Library
 
@@ -108,34 +188,30 @@ asyncio.run(run_autonomous_agent(
 ))
 ```
 
-### Claude Code Skill
+### Claude Code Skills
 
-Install the skill for use in Claude Code:
+Install skills for use in Claude Code:
 ```bash
-auto-code --install-skills
+auto-code install
 ```
 
 Then invoke from Claude Code:
 ```
-/auto-code --spec ./my_spec.txt
-/auto-code --extend ./features.txt
+/auto-code
+/generate-spec
+/generate-feature-spec
 ```
 
-## Command Line Options
+## Environment Variables
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--spec` | Path to application specification file | (required for greenfield) |
-| `--extend [PATH]` | Enable extension mode. Optionally provide features spec path. | - |
-| `--project-dir` | Directory for the project | `./autonomous_project` (greenfield) or `.` (extend) |
-| `--max-iterations` | Max agent iterations | `20` |
-| `--model` | Claude model to use | `claude-sonnet-4-5-20250929` |
-| `--mcp-config` | Path to MCP configuration JSON file | - |
-| `--provider` | LLM provider to use (`claude` or `google`) | `claude` |
-| `--output` | Output format: `plain`, `rich`, or `json` | `plain` |
-| `--no-cleanup` | Disable automatic cleanup of session files | cleanup enabled |
-| `--debug-log` | Save agent output to `.auto-code/<timestamp>/agent_output.log` | - |
-| `--install-skills` | Install Claude Code skills | - |
+| Variable | Description |
+|----------|-------------|
+| `AUTO_CODE_DEFAULT_PROVIDER` | Default provider: `claude` or `google` |
+| `AUTO_CODE_OUTPUT_FORMAT` | Default output format: `rich`, `plain`, or `json` |
+| `AUTO_CODE_NO_CLEANUP` | Set to `true` to disable session file cleanup |
+| `ANTHROPIC_API_KEY` | API key for Claude provider |
+| `CLAUDE_CODE_OAUTH_TOKEN` | OAuth token for Claude Pro users |
+| `GOOGLE_API_KEY` | API key for Google provider |
 
 ## How It Works
 
@@ -200,7 +276,8 @@ compares it to `app_spec.txt`, and generates a feature list based on what's miss
 Configure additional MCP servers (like Supabase, Postgres, etc.) using `--mcp-config`:
 
 ```bash
-auto-code --extend ./features.txt --mcp-config ./mcp.json
+auto-code build ./spec.txt --mcp-config ./mcp.json
+auto-code extend ./features.txt --mcp-config ./mcp.json
 ```
 
 **Config format** (`mcp.json`):
@@ -243,10 +320,14 @@ Choose between Claude and Google providers:
 
 ```bash
 # Use Claude (default)
-auto-code --spec ./spec.txt
+auto-code build ./spec.txt
 
 # Use Google Gemini via ADK
-auto-code --spec ./spec.txt --provider google
+auto-code build ./spec.txt --provider google
+
+# Or set default via environment
+export AUTO_CODE_DEFAULT_PROVIDER=google
+auto-code build ./spec.txt
 ```
 
 | Provider | Model Default | Built-in Tools |
@@ -291,6 +372,7 @@ auto-code/
 │   ├── client.py                 # Claude SDK client configuration
 │   ├── security.py               # Bash command allowlist
 │   ├── progress.py               # Progress tracking utilities
+│   ├── worktree.py               # Git worktree setup utilities
 │   ├── prompts.py                # Prompt loading utilities
 │   └── prompts/                  # Bundled prompt templates
 │       ├── initializer_prompt.md         # Greenfield mode - session 1
@@ -298,7 +380,9 @@ auto-code/
 │       ├── extension_initializer_prompt.md  # Extend mode - session 1
 │       └── extension_coding_prompt.md       # Extend mode - sessions 2+
 ├── skill/                        # Claude Code skill definition
-│   └── SKILL.md
+│   ├── auto-code/
+│   ├── generate-spec/
+│   └── generate-feature-spec/
 └── tests/                        # Security tests
     └── test_security.py
 ```

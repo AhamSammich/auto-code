@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -124,6 +125,52 @@ def _add_install_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_worktree_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add arguments for the worktree command."""
+    parser.add_argument(
+        "path",
+        type=Path,
+        metavar="PATH",
+        help="Path where the worktree should be created",
+    )
+    parser.add_argument(
+        "--include",
+        type=str,
+        default=None,
+        metavar="FILES",
+        help="Comma-separated list of additional files/dirs to copy",
+    )
+    parser.add_argument(
+        "--spec",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Spec file to use (auto-detected if not specified)",
+    )
+    parser.add_argument(
+        "--branch",
+        type=str,
+        default=None,
+        metavar="NAME",
+        help="Branch name (auto-generated if not specified)",
+    )
+    parser.add_argument(
+        "--no-deps",
+        action="store_true",
+        help="Skip dependency installation",
+    )
+    parser.add_argument(
+        "--no-venv",
+        action="store_true",
+        help="Skip Python venv creation",
+    )
+    parser.add_argument(
+        "--run",
+        action="store_true",
+        help="Auto-run agent after setup",
+    )
+
+
 def create_parser() -> argparse.ArgumentParser:
     """Create the main argument parser with subcommands."""
     parser = argparse.ArgumentParser(
@@ -193,6 +240,21 @@ Examples:
         "version",
         help="Show version information",
     )
+
+    # Worktree subcommand
+    worktree_parser = subparsers.add_parser(
+        "worktree",
+        help="Create an isolated worktree for autonomous coding",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  auto-code worktree ../my-feature
+  auto-code worktree ./experiment --include .env,.mcp_config.json
+  auto-code worktree ./new-branch --branch feature/my-feature
+  auto-code worktree ./quick-fix --run
+""",
+    )
+    _add_worktree_arguments(worktree_parser)
 
     return parser
 
@@ -323,6 +385,55 @@ def run_build_command(args: argparse.Namespace) -> None:
         print("To resume, run the same command again")
 
 
+def run_worktree_command(args: argparse.Namespace) -> None:
+    """Execute the worktree command."""
+    from autonomous_coding.worktree import (
+        run_agent_in_worktree,
+        setup_worktree,
+    )
+
+    # Parse includes
+    includes = None
+    if args.include:
+        includes = [s.strip() for s in args.include.split(",") if s.strip()]
+
+    try:
+        worktree_path, branch_name, mode = setup_worktree(
+            worktree_path=args.path,
+            includes=includes,
+            spec_file=args.spec,
+            branch_name=args.branch,
+            skip_deps=args.no_deps,
+            skip_venv=args.no_venv,
+        )
+
+        # Auto-run if requested
+        if args.run:
+            if args.no_venv:
+                print("Error: Cannot use --run with --no-venv")
+                sys.exit(1)
+
+            # Determine spec file path in worktree
+            if args.spec:
+                spec_name = args.spec.name
+            else:
+                # Use auto-detected spec
+                spec_name = (
+                    "app_spec.txt" if mode == "build" else "features_spec.txt"
+                )
+
+            print()
+            print("Starting auto-code agent...")
+            run_agent_in_worktree(worktree_path, mode, Path(spec_name))
+
+    except ValueError as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+    except subprocess.CalledProcessError as e:
+        print(f"Error: Command failed: {e.cmd}")
+        sys.exit(1)
+
+
 def run_extend_command(args: argparse.Namespace) -> None:
     """Execute the extend command."""
     # Validate mutual exclusivity
@@ -413,6 +524,10 @@ def main() -> None:
 
     if args.command == "extend":
         run_extend_command(args)
+        return
+
+    if args.command == "worktree":
+        run_worktree_command(args)
         return
 
 

@@ -10,14 +10,20 @@ Build complete applications from specification files using a multi-session auton
 
 ## Usage
 
-Invoke with a spec file path:
+Build a new application from a spec:
 ```
-/auto-code --spec ./path/to/spec.txt
+/auto-code build ./path/to/spec.txt
 ```
 
 With additional options:
 ```
-/auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
+/auto-code build ./spec.txt -o ./output -n 10
+```
+
+Extend an existing project:
+```
+/auto-code extend ./features.txt
+/auto-code extend ./features.txt -p ./my-project
 ```
 
 ## How It Works
@@ -44,23 +50,56 @@ Authentication is required - set one of:
 
 ## Invocation
 
-When this skill is triggered, run the following command:
+When this skill is triggered, run the appropriate command:
 
+**For greenfield (new app):**
 ```bash
-auto-code --spec <spec_path> --project-dir <project_dir>
+auto-code build <spec_path> -o <output_dir>
+```
+
+**For extension (add features):**
+```bash
+auto-code extend <features_path> -p <project_dir>
 ```
 
 Replace `<spec_path>` with the user's specification file path.
-Replace `<project_dir>` with the desired output directory (default: ./autonomous_project).
+Replace `<output_dir>` with the desired output directory (default: ./autonomous_project).
 
-## Arguments
+## Commands
+
+### `auto-code build`
+
+Build a new application from a specification.
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `--spec` | Yes | Path to the application specification file |
-| `--project-dir` | No | Output directory for the project (default: `./autonomous_project`) |
-| `--max-iterations` | No | Maximum agent iterations (default: unlimited) |
-| `--model` | No | Claude model to use (default: `claude-sonnet-4-5-20250929`) |
+| `SPEC` | Yes | Path to the application specification file (positional) |
+| `-o, --output` | No | Output directory (default: `./autonomous_project`) |
+| `-n, --max-sessions` | No | Maximum agent sessions (default: unlimited) |
+| `--model` | No | Model to use (default: `claude-sonnet-4-5-20250929`) |
+| `--format` | No | Output format: rich, plain, json (default: rich) |
+
+### `auto-code extend`
+
+Add features to an existing project.
+
+| Argument | Required | Description |
+|----------|----------|-------------|
+| `FEATURES` | No* | Path to features specification file |
+| `-p, --project` | No | Project directory to extend (default: current directory) |
+| `--app-spec` | No* | Original app spec for feature comparison |
+| `-n, --max-sessions` | No | Maximum agent sessions (default: unlimited) |
+
+*Either `FEATURES` or `--app-spec` is required.
+
+### `auto-code install`
+
+Install Claude Code skills.
+
+```bash
+auto-code install          # Interactive install
+auto-code install --force  # Overwrite existing
+```
 
 ## Security
 

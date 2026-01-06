@@ -13,44 +13,130 @@ from autonomous_coding.agent import run_autonomous_agent
 from autonomous_coding.output import get_available_renderers, get_renderer
 from autonomous_coding.providers import (
     AVAILABLE_PROVIDERS,
+    get_default_model,
     get_default_provider_name,
-    get_provider,
 )
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse command line arguments."""
+def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add arguments common to build and extend commands."""
+    parser.add_argument(
+        "-n",
+        "--max-sessions",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Maximum number of agent sessions (default: unlimited)",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        choices=AVAILABLE_PROVIDERS,
+        default=None,
+        help="LLM provider to use (default: claude)",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help="Model to use (default: provider's default model)",
+    )
+    parser.add_argument(
+        "--mcp-config",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Path to MCP configuration JSON file",
+    )
+    parser.add_argument(
+        "--format",
+        type=str,
+        choices=get_available_renderers(),
+        default=os.environ.get("AUTO_CODE_OUTPUT_FORMAT", "rich"),
+        help="Output format: rich (default), plain, json",
+    )
+    parser.add_argument(
+        "--no-cleanup",
+        action="store_true",
+        default=os.environ.get("AUTO_CODE_NO_CLEANUP", "").lower() == "true",
+        help="Keep session files after completion",
+    )
+    parser.add_argument(
+        "--debug-log",
+        action="store_true",
+        help="Save agent output to log file for debugging",
+    )
+
+
+def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add arguments specific to the build command."""
+    parser.add_argument(
+        "spec",
+        type=Path,
+        metavar="SPEC",
+        help="Path to the application specification file",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=Path("./autonomous_project"),
+        metavar="DIR",
+        help="Output directory for the project (default: ./autonomous_project)",
+    )
+    _add_common_arguments(parser)
+
+
+def _add_extend_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add arguments specific to the extend command."""
+    parser.add_argument(
+        "features",
+        type=Path,
+        nargs="?",
+        default=None,
+        metavar="FEATURES",
+        help="Path to features specification file",
+    )
+    parser.add_argument(
+        "-p",
+        "--project",
+        type=Path,
+        default=Path.cwd(),
+        metavar="DIR",
+        help="Project directory to extend (default: current directory)",
+    )
+    parser.add_argument(
+        "--app-spec",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Original app spec for feature comparison (required if no FEATURES)",
+    )
+    _add_common_arguments(parser)
+
+
+def _add_install_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add arguments for the install command."""
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing skills without prompting",
+    )
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """Create the main argument parser with subcommands."""
     parser = argparse.ArgumentParser(
-        description="Autonomous Coding Agent - Build applications from specs",
+        prog="auto-code",
+        description="Autonomous Coding Agent - Build applications from specifications",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Build a new app from scratch (using default provider)
-  auto-code --spec ./my_app_spec.txt
-  auto-code --spec ./spec.txt --project-dir ./output --max-iterations 10
-
-  # Use a specific provider
-  auto-code --spec ./spec.txt --provider google
-  auto-code --spec ./spec.txt --provider claude --model claude-sonnet-4-5-20250929
-
-  # Extend existing project with specific features
-  auto-code --extend ./features.txt
-  auto-code --extend ./features.txt --project-dir ./my-project
-
-  # Extend using app spec for feature comparison
-  auto-code --extend --spec ./app.txt
-
-  # Default behavior - cleanup after completion
-  auto-code --spec ./my_app_spec.txt
-
-  # Disable cleanup - keep all files in project directory
-  auto-code --spec ./my_app_spec.txt --no-cleanup
-
-  # Save debug log for troubleshooting
-  auto-code --spec ./my_app_spec.txt --debug-log
-
-  # Install Claude Code skills
-  auto-code --install-skills
+  auto-code build ./spec.txt
+  auto-code build ./spec.txt -o ./my-project -n 10
+  auto-code extend ./features.txt
+  auto-code extend --app-spec ./app.txt
+  auto-code install
 
 Providers:
   claude  - Claude Agent SDK (default)
@@ -60,90 +146,58 @@ Providers:
 
 Environment Variables:
   AUTO_CODE_DEFAULT_PROVIDER  - Set default provider (claude or google)
+  AUTO_CODE_OUTPUT_FORMAT     - Set default output format (rich, plain, json)
+  AUTO_CODE_NO_CLEANUP        - Set to 'true' to disable cleanup by default
 """,
     )
 
-    parser.add_argument(
-        "--spec",
-        type=Path,
-        help="Path to the application specification file (required for greenfield mode)",
+    subparsers = parser.add_subparsers(dest="command", metavar="<command>")
+
+    # Build subcommand
+    build_parser = subparsers.add_parser(
+        "build",
+        help="Build a new application from a specification",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  auto-code build ./my_app_spec.txt
+  auto-code build ./spec.txt -o ./my-project
+  auto-code build ./spec.txt -n 10 --provider google
+""",
+    )
+    _add_build_arguments(build_parser)
+
+    # Extend subcommand
+    extend_parser = subparsers.add_parser(
+        "extend",
+        help="Add features to an existing project",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  auto-code extend ./new_features.txt
+  auto-code extend ./features.txt -p ./my-project
+  auto-code extend --app-spec ./original_app_spec.txt
+""",
+    )
+    _add_extend_arguments(extend_parser)
+
+    # Install subcommand
+    install_parser = subparsers.add_parser(
+        "install",
+        help="Install Claude Code skills",
+    )
+    _add_install_arguments(install_parser)
+
+    # Version subcommand
+    subparsers.add_parser(
+        "version",
+        help="Show version information",
     )
 
-    parser.add_argument(
-        "--extend",
-        nargs="?",
-        const="",  # Used when --extend without path
-        default=None,
-        metavar="FEATURES_SPEC",
-        help="Extend existing project. Optionally specify features spec path.",
-    )
-
-    parser.add_argument(
-        "--project-dir",
-        type=Path,
-        default=None,
-        help="Directory for the project (default: ./autonomous_project for greenfield, current dir for extend)",
-    )
-
-    parser.add_argument(
-        "--max-iterations",
-        type=int,
-        default=20,
-        help="Maximum number of agent iterations (default: 20)",
-    )
-
-    parser.add_argument(
-        "--provider",
-        type=str,
-        choices=AVAILABLE_PROVIDERS,
-        default=None,
-        help="LLM provider to use (default: from AUTO_CODE_DEFAULT_PROVIDER or 'claude')",
-    )
-
-    parser.add_argument(
-        "--model",
-        type=str,
-        default=None,
-        help="Model to use (default: provider's default model)",
-    )
-
-    parser.add_argument(
-        "--mcp-config",
-        type=Path,
-        default=None,
-        help="Path to MCP configuration JSON file for additional MCP servers",
-    )
-
-    parser.add_argument(
-        "--install-skills",
-        action="store_true",
-        help="Install all Claude Code skills to ~/.claude/skills/",
-    )
-
-    parser.add_argument(
-        "--output",
-        type=str,
-        choices=get_available_renderers(),
-        default="plain",
-        help="Output format: plain (default), rich (colors/boxes), json (machine-readable)",
-    )
-
-    parser.add_argument(
-        "--no-cleanup",
-        action="store_true",
-        help="Disable automatic cleanup of session files (default: cleanup enabled)",
-    )
-
-    parser.add_argument(
-        "--debug-log",
-        action="store_true",
-        help="Save agent output to .auto-code/<timestamp>/agent_output.log for debugging",
-    )
-
-    return parser.parse_args()
+    return parser
 
 
-def install_skills() -> None:
+def install_skills(force: bool = False) -> None:
     """Install all skill definitions to user's Claude skills directory."""
     # Find the skill directory relative to this package
     package_dir = Path(__file__).parent.parent.parent
@@ -168,12 +222,15 @@ def install_skills() -> None:
 
     # Check for existing skills
     existing = [d.name for d in skill_dirs if (skills_base / d.name).exists()]
-    if existing:
+    if existing and not force:
         print(f"Skills already exist: {', '.join(existing)}")
         response = input("Overwrite all? [y/N]: ").strip().lower()
         if response != "y":
             print("Cancelled.")
             return
+        for name in existing:
+            shutil.rmtree(skills_base / name)
+    elif existing and force:
         for name in existing:
             shutil.rmtree(skills_base / name)
 
@@ -188,8 +245,8 @@ def install_skills() -> None:
     for name in installed:
         print(f"  - {name}")
     print("\nAvailable commands in Claude Code:")
-    print("  /auto-code           - Run autonomous coding agent")
-    print("  /generate-spec       - Generate app_spec.txt from codebase")
+    print("  /auto-code             - Run autonomous coding agent")
+    print("  /generate-spec         - Generate app_spec.txt from codebase")
     print("  /generate-feature-spec - Generate features_spec.txt for extension mode")
 
 
@@ -223,78 +280,37 @@ def check_auth(provider_name: str) -> None:
             sys.exit(1)
 
 
-def main() -> None:
-    """Main entry point for the CLI."""
-    args = parse_args()
-
-    if args.install_skills:
-        install_skills()
-        return
-
-    # Determine mode from --extend flag
-    mode = "extend" if args.extend is not None else "greenfield"
-    features_spec_path = None
-
-    if mode == "extend":
-        # --extend with path = features spec provided
-        if args.extend:  # Non-empty string (path provided)
-            features_spec_path = Path(args.extend)
-            if not features_spec_path.exists():
-                print(f"Error: Features spec not found: {features_spec_path}")
-                sys.exit(1)
-        # --extend without path = needs --spec for comparison
-        elif args.spec is None:
-            print("Error: --extend requires either a features spec path or --spec")
-            print("Usage: auto-code --extend ./features.txt")
-            print("   or: auto-code --extend --spec ./app.txt")
-            sys.exit(1)
-    else:
-        # Greenfield mode requires --spec
-        if args.spec is None:
-            print("Error: --spec is required")
-            print("Usage: auto-code --spec ./path/to/spec.txt")
-            sys.exit(1)
-
-    # Validate spec file exists (if provided)
-    if args.spec is not None and not args.spec.exists():
+def run_build_command(args: argparse.Namespace) -> None:
+    """Execute the build (greenfield) command."""
+    # Validate spec file exists
+    if not args.spec.exists():
         print(f"Error: Spec file not found: {args.spec}")
         sys.exit(1)
 
-    # Set default project_dir based on mode
-    if args.project_dir is None:
-        if mode == "extend":
-            args.project_dir = Path.cwd()
-        else:
-            args.project_dir = Path("./autonomous_project")
-
     # Validate --mcp-config file exists if provided
-    if args.mcp_config is not None:
-        if not args.mcp_config.exists():
-            print(f"Error: MCP config file not found: {args.mcp_config}")
-            sys.exit(1)
+    if args.mcp_config is not None and not args.mcp_config.exists():
+        print(f"Error: MCP config file not found: {args.mcp_config}")
+        sys.exit(1)
 
-    # Determine provider
+    # Determine provider and model
     provider_name = args.provider or get_default_provider_name()
-    provider_class = get_provider(provider_name)
+    model = args.model or get_default_model(provider_name)
 
-    # Use provider's default model if not specified
-    model = args.model or provider_class(mode).default_model
-
-    # Check authentication for the selected provider
+    # Check authentication
     check_auth(provider_name)
 
-    # Create output renderer
-    renderer = get_renderer(args.output)
+    # Create renderer
+    renderer = get_renderer(args.format)
 
     try:
         asyncio.run(
             run_autonomous_agent(
-                project_dir=args.project_dir,
+                project_dir=args.output,
                 spec_path=args.spec,
                 model=model,
-                max_iterations=args.max_iterations,
-                mode=mode,
-                features_spec_path=features_spec_path,
+                max_iterations=args.max_sessions,
+                mode="greenfield",
+                features_spec_path=None,
                 mcp_config_path=args.mcp_config,
                 provider_name=provider_name,
                 renderer=renderer,
@@ -305,6 +321,99 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\n\nInterrupted by user")
         print("To resume, run the same command again")
+
+
+def run_extend_command(args: argparse.Namespace) -> None:
+    """Execute the extend command."""
+    # Validate mutual exclusivity
+    if args.features is None and args.app_spec is None:
+        print("Error: Either FEATURES path or --app-spec is required")
+        print()
+        print("Usage:")
+        print("  auto-code extend ./features.txt")
+        print("  auto-code extend --app-spec ./app.txt")
+        sys.exit(1)
+
+    # Validate files exist
+    if args.features and not args.features.exists():
+        print(f"Error: Features spec not found: {args.features}")
+        sys.exit(1)
+
+    if args.app_spec and not args.app_spec.exists():
+        print(f"Error: App spec not found: {args.app_spec}")
+        sys.exit(1)
+
+    # Validate project directory exists
+    if not args.project.exists():
+        print(f"Error: Project directory does not exist: {args.project}")
+        sys.exit(1)
+
+    # Validate --mcp-config file exists if provided
+    if args.mcp_config is not None and not args.mcp_config.exists():
+        print(f"Error: MCP config file not found: {args.mcp_config}")
+        sys.exit(1)
+
+    # Determine provider and model
+    provider_name = args.provider or get_default_provider_name()
+    model = args.model or get_default_model(provider_name)
+
+    # Check authentication
+    check_auth(provider_name)
+
+    # Create renderer
+    renderer = get_renderer(args.format)
+
+    try:
+        asyncio.run(
+            run_autonomous_agent(
+                project_dir=args.project,
+                spec_path=args.app_spec,
+                model=model,
+                max_iterations=args.max_sessions,
+                mode="extend",
+                features_spec_path=args.features,
+                mcp_config_path=args.mcp_config,
+                provider_name=provider_name,
+                renderer=renderer,
+                cleanup=not args.no_cleanup,
+                debug_log=args.debug_log,
+            )
+        )
+    except KeyboardInterrupt:
+        print("\n\nInterrupted by user")
+        print("To resume, run the same command again")
+
+
+def main() -> None:
+    """Main entry point for the CLI."""
+    parser = create_parser()
+    args = parser.parse_args()
+
+    # Show help if no command provided
+    if args.command is None:
+        parser.print_help()
+        sys.exit(0)
+
+    if args.command == "version":
+        try:
+            from autonomous_coding import __version__
+
+            print(f"auto-code {__version__}")
+        except ImportError:
+            print("auto-code (version unknown)")
+        return
+
+    if args.command == "install":
+        install_skills(force=args.force)
+        return
+
+    if args.command == "build":
+        run_build_command(args)
+        return
+
+    if args.command == "extend":
+        run_extend_command(args)
+        return
 
 
 if __name__ == "__main__":

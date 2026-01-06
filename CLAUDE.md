@@ -26,13 +26,13 @@ ruff check src/
 pyright src/
 
 # Run the agent (greenfield mode - build new app)
-auto-code --spec ./spec.txt
+auto-code build ./spec.txt
 
 # Run the agent (extension mode - add features to existing project)
-auto-code --extend ./features.txt
+auto-code extend ./features.txt
 
 # Install Claude Code skills (auto-code, generate-spec, generate-feature-spec)
-auto-code --install-skills
+auto-code install
 ```
 
 ## Architecture

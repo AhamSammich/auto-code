@@ -10,7 +10,7 @@ Create `features_spec.txt` files for use with the `autonomous-coding` package in
 
 ## When to Use
 
-- Before running `autonomous-coding --mode extend --features-spec`
+- Before running `auto-code extend ./features_spec.txt`
 - When you want precise control over which features to add
 - When extending an existing TypeScript/JavaScript project
 - When you have specific requirements and don't want agent-generated recommendations
@@ -308,7 +308,13 @@ Present the generated spec and ask if any adjustments are needed before finalizi
 After generating `features_spec.txt`, the user can run:
 
 ```bash
-autonomous-coding --spec ./app_spec.txt --mode extend --features-spec ./features_spec.txt
+auto-code extend ./features_spec.txt
+```
+
+Or with an app spec for comparison:
+
+```bash
+auto-code extend --app-spec ./app_spec.txt
 ```
 
 The autonomous agent will:

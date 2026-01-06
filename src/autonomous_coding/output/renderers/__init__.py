@@ -55,7 +55,8 @@ def get_available_renderers() -> list[str]:
 
 
 AVAILABLE_RENDERERS = get_available_renderers()
-DEFAULT_RENDERER = "plain"
+# Prefer rich output if available, fall back to plain
+DEFAULT_RENDERER = "rich" if "rich" in AVAILABLE_RENDERERS else "plain"
 
 
 def get_renderer(

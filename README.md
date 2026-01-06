@@ -71,6 +71,12 @@ auto-code --extend ./features.txt --project-dir ./my-project
 
 # EXTENSION MODE using app spec for comparison
 auto-code --extend --spec ./app.txt
+
+# With output options
+auto-code --spec ./my_app_spec.txt --output rich      # Colored output
+auto-code --spec ./my_app_spec.txt --output json       # Machine-readable JSON
+auto-code --spec ./my_app_spec.txt --no-cleanup        # Keep session files
+auto-code --spec ./my_app_spec.txt --debug-log         # Save debug log
 ```
 
 ### Python Library
@@ -126,6 +132,9 @@ Then invoke from Claude Code:
 | `--model` | Claude model to use | `claude-sonnet-4-5-20250929` |
 | `--mcp-config` | Path to MCP configuration JSON file | - |
 | `--provider` | LLM provider to use (`claude` or `google`) | `claude` |
+| `--output` | Output format: `plain`, `rich`, or `json` | `plain` |
+| `--no-cleanup` | Disable automatic cleanup of session files | cleanup enabled |
+| `--debug-log` | Save agent output to `.auto-code/<timestamp>/agent_output.log` | - |
 | `--install-skills` | Install Claude Code skills | - |
 
 ## How It Works
@@ -348,18 +357,22 @@ Set either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` in your environment.
 
 ## API Reference
 
-### `run_autonomous_agent(project_dir, spec_path, model, max_iterations, mode, features_spec_path, mcp_config_path)`
+### `run_autonomous_agent(project_dir, spec_path, model, max_iterations, mode, features_spec_path, mcp_config_path, provider_name, renderer, cleanup, debug_log)`
 
 Run the autonomous agent loop.
 
 **Parameters:**
 - `project_dir` (Path): Directory for the project
 - `spec_path` (Path, optional): Path to the application specification file. Required for greenfield mode. Optional in extend mode when `features_spec_path` is provided.
-- `model` (str, optional): Claude model to use. Default: `claude-sonnet-4-5-20250929`
+- `model` (str, optional): Model to use. Default: provider's default model
 - `max_iterations` (int, optional): Maximum iterations. Default: `20`
 - `mode` (str, optional): `"greenfield"` (new app) or `"extend"` (existing project). Default: `"greenfield"`
 - `features_spec_path` (Path, optional): Path to features specification file (extend mode only). Default: `None`
 - `mcp_config_path` (Path, optional): Path to MCP configuration JSON file. Default: `None`
+- `provider_name` (str, optional): LLM provider to use (`"claude"` or `"google"`). Default: `"claude"`
+- `renderer` (BaseRenderer, optional): Output renderer instance. Default: `PlainTextRenderer`
+- `cleanup` (bool, optional): Whether to run cleanup after completion. Default: `True`
+- `debug_log` (bool, optional): Whether to save agent output log to `.auto-code/<timestamp>/agent_output.log`. Default: `False`
 
 ### `run_agent_session(client, message, project_dir)`
 

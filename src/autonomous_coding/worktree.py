@@ -175,13 +175,14 @@ def clear_esbuild_cache() -> None:
             shutil.rmtree(cache_path, ignore_errors=True)
 
 
-def install_dependencies(project_dir: Path, package_manager: str) -> None:
+def install_dependencies(project_dir: Path, package_manager: str, renderer=None) -> None:
     """
     Install project dependencies using the detected package manager.
 
     Args:
         project_dir: Project directory
         package_manager: One of 'npm', 'pnpm', 'bun', 'deno'
+        renderer: Optional output renderer for progress display
     """
     # Unset esbuild env vars to avoid conflicts
     env = os.environ.copy()
@@ -295,6 +296,7 @@ def setup_worktree(
     skip_deps: bool = False,
     skip_venv: bool = False,
     quiet: bool = False,
+    renderer=None,
 ) -> tuple[Path, str, str]:
     """
     Set up a complete worktree environment for auto-code.
@@ -389,21 +391,35 @@ def setup_worktree(
             pkg_manager = detect_package_manager(worktree_path)
             if pkg_manager:
                 if not quiet:
-                    print(f"Installing dependencies with {pkg_manager}...")
-                install_dependencies(worktree_path, pkg_manager)
-                if not quiet:
+                    # Use progress indicator if renderer provided
+                    if renderer:
+                        with renderer.progress(f"Installing dependencies with {pkg_manager}..."):
+                            install_dependencies(worktree_path, pkg_manager, renderer)
+                    else:
+                        print(f"Installing dependencies with {pkg_manager}...")
+                        install_dependencies(worktree_path, pkg_manager, None)
                     print("Dependencies installed successfully")
+                else:
+                    install_dependencies(worktree_path, pkg_manager, renderer)
 
         # Set up venv and install auto-code
         if not skip_venv:
             if not quiet:
-                print("Creating Python virtual environment...")
-            venv_path = setup_python_venv(worktree_path)
-            if not quiet:
-                print("Installing auto-code...")
-            install_auto_code_in_venv(venv_path)
-            if not quiet:
-                print("auto-code installed successfully")
+                if renderer:
+                    with renderer.progress("Creating Python virtual environment..."):
+                        venv_path = setup_python_venv(worktree_path)
+                    with renderer.progress("Installing auto-code..."):
+                        install_auto_code_in_venv(venv_path)
+                    print("auto-code installed successfully")
+                else:
+                    print("Creating Python virtual environment...")
+                    venv_path = setup_python_venv(worktree_path)
+                    print("Installing auto-code...")
+                    install_auto_code_in_venv(venv_path)
+                    print("auto-code installed successfully")
+            else:
+                venv_path = setup_python_venv(worktree_path)
+                install_auto_code_in_venv(venv_path)
 
         if not quiet:
             print()

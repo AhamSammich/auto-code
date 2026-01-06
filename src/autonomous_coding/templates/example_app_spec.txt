@@ -1,0 +1,166 @@
+# Todo List Web Application
+
+## Project Description
+A simple todo list web application that allows users to create, read, update, and delete todo items. This is a full-stack application with a React frontend and Node.js backend.
+
+## Tech Stack
+- Frontend: React with TypeScript
+- Backend: Node.js with Express
+- Database: SQLite
+- Styling: Tailwind CSS
+- Build Tool: Vite
+
+## Features
+
+### 1. Todo CRUD Operations
+- Create new todo items with a title and description
+- Mark todos as complete/incomplete with a checkbox
+- Edit existing todo items inline
+- Delete todo items with confirmation
+- Display creation timestamp for each todo
+
+### 2. Todo Filtering and Search
+- View all todos in a list
+- Filter by completed/incomplete status with tabs
+- Search todos by title with real-time filtering
+- Sort todos by creation date (newest first)
+
+### 3. Data Persistence
+- All todos stored in SQLite database
+- Data persists across server restarts
+- Automatic database initialization on first run
+
+### 4. User Interface
+- Clean, modern interface with card-based layout
+- Responsive design (works on mobile and desktop)
+- Real-time updates when todos are modified
+- Loading states for async operations
+- Error handling with user-friendly toast messages
+- Empty state when no todos exist
+
+## Database Schema
+
+### Todos Table
+```sql
+CREATE TABLE todos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT,
+  completed BOOLEAN DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+## API Endpoints
+
+### GET /api/todos
+- Returns list of all todos
+- Query params:
+  - `?status=completed` - Filter completed todos
+  - `?status=incomplete` - Filter incomplete todos
+  - `?search=keyword` - Search by title
+- Response: `{ todos: [...] }`
+
+### POST /api/todos
+- Creates a new todo
+- Body: `{ title: string, description?: string }`
+- Response: `{ todo: {...} }`
+
+### PUT /api/todos/:id
+- Updates a todo
+- Body: `{ title?: string, description?: string, completed?: boolean }`
+- Response: `{ todo: {...} }`
+
+### DELETE /api/todos/:id
+- Deletes a todo
+- Response: `{ success: true }`
+
+## Frontend Components
+
+### TodoApp (Main)
+- Container component that manages state
+- Handles API calls to backend
+- Manages filters and search state
+
+### TodoList
+- Displays list of todos
+- Shows empty state when no todos
+- Handles loading state
+
+### TodoItem
+- Individual todo card
+- Inline editing mode
+- Delete confirmation
+
+### TodoForm
+- Form for creating new todos
+- Input validation
+- Submit button
+
+### FilterTabs
+- Tabs for All/Active/Completed
+- Active state indication
+
+### SearchBar
+- Search input with clear button
+- Real-time filtering
+
+## Technical Requirements
+
+### Backend
+- Express server on port 3001
+- CORS enabled for development
+- SQLite database file: `todos.db`
+- Error handling middleware
+- Request logging
+
+### Frontend
+- React 18 with TypeScript
+- Vite dev server on port 5173
+- Tailwind CSS for styling
+- Fetch API for HTTP requests
+- React hooks for state management
+
+### Error Handling
+- API errors displayed as toast messages
+- Network errors handled gracefully
+- Database errors logged and returned as 500
+
+### Testing (Optional)
+- Backend: Jest tests for API endpoints
+- Frontend: React Testing Library for components
+
+## Development Setup
+
+### File Structure
+```
+project/
+├── server/
+│   ├── index.js          # Express server
+│   ├── db.js             # Database setup
+│   └── routes/
+│       └── todos.js      # Todo API routes
+├── client/
+│   ├── src/
+│   │   ├── App.tsx       # Main app component
+│   │   ├── components/   # React components
+│   │   └── main.tsx      # Entry point
+│   ├── index.html
+│   └── vite.config.ts
+├── package.json          # Root package.json with workspaces
+└── README.md
+```
+
+### Scripts
+- `npm install` - Install all dependencies
+- `npm run dev` - Start both frontend and backend in dev mode
+- `npm run build` - Build production bundle
+- `npm start` - Start production server
+
+## Success Criteria
+- Users can create, read, update, and delete todos
+- Todos persist across server restarts
+- UI is responsive and works on mobile
+- All filters and search work correctly
+- Error states are handled gracefully
+- Code is clean, well-organized, and follows best practices

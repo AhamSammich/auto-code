@@ -6,6 +6,7 @@ Renders output as newline-delimited JSON for machine consumption.
 """
 
 import json
+from contextlib import contextmanager
 from typing import Any
 
 from autonomous_coding.output.events import OutputEvent
@@ -63,3 +64,13 @@ class JsonRenderer(BaseRenderer):
                 "percentage": (passing / total * 100) if total > 0 else 0,
             }
         )
+
+    @contextmanager
+    def progress(self, description: str):
+        """
+        No-op progress indicator for JSON output.
+
+        JSON renderer should not output progress indicators as they would
+        pollute the machine-readable JSON stream.
+        """
+        yield

@@ -6,9 +6,36 @@ A reusable package for running long-running autonomous coding sessions with the 
 
 ## Installation
 
-Install from source:
+### From PyPI (Recommended)
+
 ```bash
+# Basic installation
+pip install auto-code
+
+# With rich terminal output (recommended)
+pip install auto-code[rich]
+
+# With Google Gemini support
+pip install auto-code[google]
+
+# With all optional features
+pip install auto-code[all]
+```
+
+### From Source
+
+For development or to use unreleased features:
+
+```bash
+# Clone the repository
+git clone https://github.com/AhamSammich/auto-code.git
+cd auto-code
+
+# Install in editable mode
 pip install -e .
+
+# With development dependencies
+pip install -e ".[dev]"
 
 # With Google ADK support
 pip install -e ".[google]"

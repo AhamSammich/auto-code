@@ -383,14 +383,23 @@ async def run_autonomous_agent(
 
             # Reset renderer for new session (before is_first_run changes)
             renderer.reset()
+
+            # Format session counter for display
+            if max_iterations:
+                session_label = f"Session {iteration}/{max_iterations}"
+            else:
+                session_label = f"Session {iteration}/∞"
+
             renderer.start_session(
                 iteration,
-                "INITIALIZER" if is_first_run else "CODING AGENT",
+                f"{session_label}: {'INITIALIZER' if is_first_run else 'CODING AGENT'}",
             )
 
             # Choose prompt based on session type and mode
             if is_first_run:
-                prompt = get_initializer_prompt(mode)
+                # Wrap feature generation in progress indicator
+                with renderer.progress("Generating features..."):
+                    prompt = get_initializer_prompt(mode)
                 is_first_run = False  # Only use initializer once
             else:
                 prompt = get_coding_prompt(mode)

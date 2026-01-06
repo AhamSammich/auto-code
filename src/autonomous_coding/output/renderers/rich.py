@@ -6,11 +6,13 @@ Renders output with colors, boxes, and markdown using the rich library.
 """
 
 import sys
+from contextlib import contextmanager
 from typing import TextIO
 
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.text import Text
 
 from autonomous_coding.output.events import EventType, OutputEvent
@@ -154,3 +156,16 @@ class RichRenderer(BaseRenderer):
             if blocked > 0:
                 msg += f", [yellow]{blocked} blocked[/yellow]"
             self.console.print(msg)
+
+    @contextmanager
+    def progress(self, description: str):
+        """Display animated progress spinner during long-running operations."""
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=self.console,
+            transient=True,
+        ) as progress:
+            task = progress.add_task(description, total=None)
+            yield
+            progress.update(task, completed=True)

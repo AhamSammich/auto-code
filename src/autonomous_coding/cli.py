@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from autonomous_coding.agent import run_autonomous_agent
+from autonomous_coding.init import load_config, run_init
 from autonomous_coding.output import get_available_renderers, get_renderer
 from autonomous_coding.providers import (
     AVAILABLE_PROVIDERS,
@@ -155,6 +156,13 @@ def _add_worktree_arguments(parser: argparse.ArgumentParser) -> None:
         help="Branch name (auto-generated if not specified)",
     )
     parser.add_argument(
+        "--format",
+        type=str,
+        choices=get_available_renderers(),
+        default=os.environ.get("AUTO_CODE_OUTPUT_FORMAT", "rich"),
+        help="Output format: rich (default), plain, json",
+    )
+    parser.add_argument(
         "--no-deps",
         action="store_true",
         help="Skip dependency installation",
@@ -235,6 +243,22 @@ Examples:
     )
     _add_install_arguments(install_parser)
 
+    # Init subcommand
+    subparsers.add_parser(
+        "init",
+        help="Interactive setup for first-time users",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+This command guides you through:
+  - Setting up your API key
+  - Configuring your preferred provider
+  - Verifying prerequisites (git, ripgrep)
+  - Generating an example app specification
+
+After running this, you'll be ready to use auto-code build.
+""",
+    )
+
     # Version subcommand
     subparsers.add_parser(
         "version",
@@ -309,6 +333,38 @@ def install_skills(force: bool = False) -> None:
     print("\nAvailable commands in Claude Code:")
     print("  /generate-spec         - Generate app_spec.txt from codebase")
     print("  /generate-feature-spec - Generate features_spec.txt for extension mode")
+
+
+def apply_config_defaults() -> None:
+    """
+    Load config from ~/.auto-code/config.json and set environment variables.
+
+    Config values are applied if not already set via environment variables.
+    Priority: env vars > config file > hardcoded defaults
+    """
+    config = load_config()
+    if config is None:
+        return
+
+    # Apply API key if not already set
+    if "api_key" in config:
+        provider = config.get("provider", "claude")
+        if provider == "claude":
+            if not os.environ.get("ANTHROPIC_API_KEY") and not os.environ.get(
+                "CLAUDE_CODE_OAUTH_TOKEN"
+            ):
+                os.environ["ANTHROPIC_API_KEY"] = config["api_key"]
+        elif provider == "google":
+            if not os.environ.get("GOOGLE_API_KEY"):
+                os.environ["GOOGLE_API_KEY"] = config["api_key"]
+
+    # Apply provider default if not already set
+    if "provider" in config and not os.environ.get("AUTO_CODE_DEFAULT_PROVIDER"):
+        os.environ["AUTO_CODE_DEFAULT_PROVIDER"] = config["provider"]
+
+    # Apply format default if not already set
+    if "format" in config and not os.environ.get("AUTO_CODE_OUTPUT_FORMAT"):
+        os.environ["AUTO_CODE_OUTPUT_FORMAT"] = config["format"]
 
 
 def check_auth(provider_name: str) -> None:
@@ -396,6 +452,9 @@ def run_worktree_command(args: argparse.Namespace) -> None:
     if args.include:
         includes = [s.strip() for s in args.include.split(",") if s.strip()]
 
+    # Create renderer for progress indicators
+    renderer = get_renderer(args.format)
+
     try:
         worktree_path, branch_name, mode = setup_worktree(
             worktree_path=args.path,
@@ -404,6 +463,7 @@ def run_worktree_command(args: argparse.Namespace) -> None:
             branch_name=args.branch,
             skip_deps=args.no_deps,
             skip_venv=args.no_venv,
+            renderer=renderer,
         )
 
         # Auto-run if requested
@@ -496,6 +556,9 @@ def run_extend_command(args: argparse.Namespace) -> None:
 
 def main() -> None:
     """Main entry point for the CLI."""
+    # Load config file and apply defaults before parsing args
+    apply_config_defaults()
+
     parser = create_parser()
     args = parser.parse_args()
 
@@ -515,6 +578,10 @@ def main() -> None:
 
     if args.command == "install":
         install_skills(force=args.force)
+        return
+
+    if args.command == "init":
+        run_init()
         return
 
     if args.command == "build":

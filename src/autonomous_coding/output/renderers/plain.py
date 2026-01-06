@@ -5,6 +5,9 @@ Plain Text Renderer
 Renders output as plain text, matching the original output behavior.
 """
 
+from contextlib import contextmanager
+from threading import Event, Thread
+
 from autonomous_coding.output.events import EventType, OutputEvent
 from autonomous_coding.output.renderers.base import BaseRenderer
 
@@ -93,3 +96,31 @@ class PlainTextRenderer(BaseRenderer):
             if blocked > 0:
                 msg += f", {blocked} blocked"
             print(msg, file=self.output)
+
+    @contextmanager
+    def progress(self, description: str):
+        """Display text-based progress indicator with animated dots."""
+        print(f"\n{description}", end="", flush=True, file=self.output)
+
+        # Start a background thread to animate dots
+        stop_event = Event()
+
+        def animate_dots():
+            dots = 0
+            while not stop_event.is_set():
+                print(".", end="", flush=True, file=self.output)
+                dots += 1
+                if dots % 3 == 0:
+                    # Backspace to remove dots and restart
+                    print("\b\b\b   \b\b\b", end="", flush=True, file=self.output)
+                stop_event.wait(0.5)
+
+        thread = Thread(target=animate_dots, daemon=True)
+        thread.start()
+
+        try:
+            yield
+        finally:
+            stop_event.set()
+            thread.join(timeout=1.0)
+            print(" Done", flush=True, file=self.output)

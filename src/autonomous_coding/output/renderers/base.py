@@ -7,6 +7,7 @@ Abstract base class for output renderers.
 
 import sys
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from typing import TextIO
 
 from autonomous_coding.output.events import EventType, OutputEvent
@@ -106,3 +107,20 @@ class BaseRenderer(ABC):
             blocked: Number of blocked tests
         """
         pass
+
+    @contextmanager
+    def progress(self, description: str):
+        """
+        Context manager for displaying progress during long-running operations.
+
+        Override to customize progress indicators (spinners, progress bars, etc).
+        Default implementation is a no-op.
+
+        Args:
+            description: Description of the operation being performed
+
+        Example:
+            with renderer.progress("Installing dependencies"):
+                install_packages()
+        """
+        yield

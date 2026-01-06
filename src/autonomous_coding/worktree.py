@@ -255,14 +255,25 @@ def get_auto_code_source_path() -> Path:
     """
     Find the source directory of the running auto-code package.
 
-    This works for both editable installs and regular installs.
+    This works for both editable installs and regular installs by walking
+    up the directory tree to find pyproject.toml.
     """
     import autonomous_coding
 
-    package_path = Path(autonomous_coding.__file__).parent
-    # Go up to the package root (where pyproject.toml lives)
-    source_root = package_path.parent
-    return source_root
+    # Start from the package location
+    current = Path(autonomous_coding.__file__).parent.resolve()
+
+    # Walk up to find pyproject.toml
+    while current != current.parent:  # Stop at filesystem root
+        if (current / "pyproject.toml").exists():
+            return current
+        current = current.parent
+
+    # Fallback: if we can't find pyproject.toml, raise an error
+    raise RuntimeError(
+        "Could not find auto-code source root (pyproject.toml not found). "
+        "This may indicate an unsupported installation method."
+    )
 
 
 def install_auto_code_in_venv(venv_path: Path) -> None:

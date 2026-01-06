@@ -310,7 +310,7 @@ Both modes use a two-agent pattern:
 
 ### Extension Mode Details
 
-When using `--mode extend`:
+When using the `extend` command:
 
 - **Codebase Analysis:** First session explores and documents the existing architecture
 - **Pattern Matching:** Agent follows existing code style and conventions
@@ -320,7 +320,7 @@ When using `--mode extend`:
 
 ### Features Specification (Extension Mode)
 
-When using `--extend ./features.txt`, you provide an explicit list of features to implement.
+When providing a features specification file, you give an explicit list of features to implement.
 This gives you precise control over what the agent builds.
 
 **Format:** Structured markdown with `##` headers for each feature:
@@ -339,10 +339,10 @@ Allow users to switch between light and dark themes.
 Add ability to export data to PDF format.
 ```
 
-**With features spec (`--extend ./features.txt`):** The agent implements ONLY the features
+**With features spec (`auto-code extend ./features.txt`):** The agent implements ONLY the features
 listed in the file, one entry per `## Section`. No additional recommendations are added.
 
-**Without features spec (`--extend --spec ./app.txt`):** The agent analyzes the codebase,
+**Without features spec (`auto-code extend --app-spec ./app.txt`):** The agent analyzes the codebase,
 compares it to `app_spec.txt`, and generates a feature list based on what's missing (up to ~20 features).
 
 ### Session Management

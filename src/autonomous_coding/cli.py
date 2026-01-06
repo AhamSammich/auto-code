@@ -179,6 +179,114 @@ def _add_worktree_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _create_container_parser(
+    subparsers: argparse._SubParsersAction,
+) -> argparse.ArgumentParser:
+    """Create the container subcommand parser with sub-subcommands."""
+    container_parser = subparsers.add_parser(
+        "container",
+        help="Manage Docker containers for isolated agent execution",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  auto-code container build
+  auto-code container build --tag auto-code:dev --no-cache
+  auto-code container run ./worktree
+  auto-code container run ./worktree --image auto-code:dev
+  auto-code container cleanup
+
+Requirements:
+  Docker must be installed and running.
+""",
+    )
+
+    container_subparsers = container_parser.add_subparsers(
+        dest="container_command",
+        metavar="<subcommand>",
+    )
+
+    # Build subcommand
+    build_parser = container_subparsers.add_parser(
+        "build",
+        help="Build the auto-code Docker image",
+    )
+    build_parser.add_argument(
+        "--tag",
+        type=str,
+        default="auto-code:latest",
+        metavar="TAG",
+        help="Image tag (default: auto-code:latest)",
+    )
+    build_parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Build without using cache",
+    )
+
+    # Run subcommand
+    run_parser = container_subparsers.add_parser(
+        "run",
+        help="Run agent in a Docker container",
+    )
+    run_parser.add_argument(
+        "worktree_path",
+        type=Path,
+        metavar="WORKTREE",
+        help="Path to the worktree directory",
+    )
+    run_parser.add_argument(
+        "--image",
+        type=str,
+        default="auto-code:latest",
+        metavar="TAG",
+        help="Docker image to use (default: auto-code:latest)",
+    )
+    run_parser.add_argument(
+        "--spec",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Spec file (auto-detected if not specified)",
+    )
+    run_parser.add_argument(
+        "--network",
+        type=str,
+        default="bridge",
+        metavar="MODE",
+        help="Docker network mode (default: bridge)",
+    )
+    run_parser.add_argument(
+        "--env",
+        type=str,
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Additional environment variables (can be repeated)",
+    )
+    run_parser.add_argument(
+        "--env-file",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="Read environment variables from file (can be repeated)",
+    )
+
+    # Cleanup subcommand
+    cleanup_parser = container_subparsers.add_parser(
+        "cleanup",
+        help="Remove stopped auto-code containers",
+    )
+    cleanup_parser.add_argument(
+        "--all",
+        action="store_true",
+        dest="all_stopped",
+        help="Remove all stopped containers (not just auto-code)",
+    )
+
+    return container_parser
+
+
 def create_parser() -> argparse.ArgumentParser:
     """Create the main argument parser with subcommands."""
     parser = argparse.ArgumentParser(
@@ -283,6 +391,9 @@ Requirements:
 """,
     )
     _add_worktree_arguments(worktree_parser)
+
+    # Container subcommand
+    _create_container_parser(subparsers)
 
     return parser
 
@@ -497,6 +608,120 @@ def run_worktree_command(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def run_container_command(args: argparse.Namespace) -> None:
+    """Execute the container command."""
+    from autonomous_coding.container import (
+        ContainerConfig,
+        ContainerError,
+        build_image,
+        cleanup_containers,
+        image_exists,
+        parse_env_file,
+        run_container,
+    )
+    from autonomous_coding.worktree import detect_spec_file, get_git_root
+
+    if args.container_command is None:
+        print("Error: No container subcommand specified.")
+        print()
+        print("Usage:")
+        print("  auto-code container build")
+        print("  auto-code container run <worktree-path>")
+        print("  auto-code container cleanup")
+        sys.exit(1)
+
+    try:
+        if args.container_command == "build":
+            success = build_image(
+                tag=args.tag,
+                no_cache=args.no_cache,
+            )
+            if not success:
+                print("Error: Image build failed.")
+                sys.exit(1)
+
+        elif args.container_command == "run":
+            # Validate worktree path
+            worktree_path = args.worktree_path.resolve()
+            if not worktree_path.exists():
+                print(f"Error: Worktree path does not exist: {worktree_path}")
+                sys.exit(1)
+
+            # Check if image exists
+            if not image_exists(args.image):
+                print(f"Error: Image '{args.image}' not found.")
+                print("Run 'auto-code container build' first.")
+                sys.exit(1)
+
+            # Detect spec file
+            if args.spec:
+                spec_file = args.spec
+                if "features" in spec_file.name.lower():
+                    mode = "extend"
+                else:
+                    mode = "build"
+            else:
+                spec_result = detect_spec_file(worktree_path)
+                if spec_result is None:
+                    print(
+                        "Error: No spec file found in worktree. "
+                        "Use --spec to specify one."
+                    )
+                    sys.exit(1)
+                spec_file, mode = spec_result
+                spec_file = spec_file.relative_to(worktree_path)
+
+            # Parse environment variables from files first
+            env_vars = {}
+            for env_file in args.env_file:
+                if not env_file.exists():
+                    print(f"Error: Environment file not found: {env_file}")
+                    sys.exit(1)
+                file_vars = parse_env_file(env_file)
+                env_vars.update(file_vars)
+
+            # Then parse command-line env vars (override file values)
+            for env_str in args.env:
+                if "=" not in env_str:
+                    print(f"Error: Invalid environment variable format: {env_str}")
+                    print("Use KEY=VALUE format.")
+                    sys.exit(1)
+                key, value = env_str.split("=", 1)
+                env_vars[key] = value
+
+            # Get git root
+            git_root = get_git_root()
+
+            # Create config and run
+            config = ContainerConfig(
+                worktree_path=worktree_path,
+                git_root=git_root,
+                image=args.image,
+                network=args.network,
+                env_vars=env_vars,
+            )
+
+            print(f"Running agent in container ({args.image})...")
+            print(f"  Worktree: {worktree_path}")
+            print(f"  Mode: {mode}")
+            print(f"  Spec: {spec_file}")
+            print()
+
+            exit_code = run_container(config, mode, spec_file)
+            sys.exit(exit_code)
+
+        elif args.container_command == "cleanup":
+            count = cleanup_containers(all_stopped=args.all_stopped)
+            if count > 0:
+                print(f"Removed {count} container(s).")
+            else:
+                print("No containers to remove.")
+
+    except ContainerError as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+
+
 def run_extend_command(args: argparse.Namespace) -> None:
     """Execute the extend command."""
     # Validate mutual exclusivity
@@ -598,6 +823,10 @@ def main() -> None:
 
     if args.command == "worktree":
         run_worktree_command(args)
+        return
+
+    if args.command == "container":
+        run_container_command(args)
         return
 
 

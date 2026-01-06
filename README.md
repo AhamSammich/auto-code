@@ -96,6 +96,7 @@ auto-code worktree ../experiment --run
 | `build` | Build a new application from scratch (greenfield mode) |
 | `extend` | Add features to an existing project |
 | `worktree` | Create an isolated git worktree with dependencies installed |
+| `container` | Build and run agent sessions in Docker containers |
 | `install` | Install Claude Code skills |
 | `version` | Show version information |
 
@@ -190,6 +191,55 @@ auto-code worktree ../experiment --run
 - Requires access to auto-code source code
 - Install as editable: `pip install -e /path/to/auto-code`
 - Or set environment variable: `export AUTO_CODE_SOURCE=/path/to/auto-code`
+
+### Container Command
+
+Run agent sessions in isolated Docker containers for stronger isolation or remote execution:
+
+```bash
+# Build the Docker image (do once)
+auto-code container build
+
+# Run agent in container
+auto-code container run ./my-worktree
+
+# With custom image tag
+auto-code container run ./my-worktree --image auto-code:dev
+
+# With additional environment variables
+auto-code container run ./my-worktree --env DEBUG=1
+
+# With environment file
+auto-code container run ./my-worktree --env-file .env.local
+
+# Clean up stopped containers
+auto-code container cleanup
+```
+
+**Subcommands:**
+- `build` - Build the auto-code Docker image
+- `run <worktree>` - Run agent in container with worktree mounted
+- `cleanup` - Remove stopped auto-code containers
+
+**Options for `container run`:**
+- `--image TAG` - Docker image to use (default: `auto-code:latest`)
+- `--spec FILE` - Spec file (auto-detected if not specified)
+- `--network MODE` - Docker network mode (default: `bridge`)
+- `--env KEY=VALUE` - Additional environment variables (repeatable)
+- `--env-file FILE` - Read environment variables from file (repeatable)
+
+**What it does:**
+1. Mounts your worktree directory into the container (changes persist)
+2. Passes Claude API credentials from your environment
+3. Forwards SSH agent for git authentication
+4. Runs the agent in an isolated environment
+5. Automatically cleans up the container on exit
+
+**Requirements:**
+- Docker must be installed and running
+- Build the image first: `auto-code container build`
+
+See [docs/features/containerization.md](docs/features/containerization.md) for detailed documentation.
 
 ### Python Library
 
@@ -396,11 +446,15 @@ This package uses defense-in-depth security (see `security.py`):
 ```
 auto-code/
 ├── pyproject.toml                # Package configuration
+├── docker/                       # Docker containerization
+│   ├── Dockerfile                # Base image definition
+│   └── .dockerignore             # Build context exclusions
 ├── src/autonomous_coding/        # Package source
 │   ├── __init__.py               # Public API
 │   ├── agent.py                  # Agent session logic
 │   ├── cli.py                    # CLI entry point
 │   ├── client.py                 # Claude SDK client configuration
+│   ├── container.py              # Docker container management
 │   ├── security.py               # Bash command allowlist
 │   ├── progress.py               # Progress tracking utilities
 │   ├── worktree.py               # Git worktree setup utilities
@@ -414,6 +468,10 @@ auto-code/
 │   ├── auto-code/
 │   ├── generate-spec/
 │   └── generate-feature-spec/
+├── docs/                         # Documentation
+│   └── features/                 # Feature documentation
+│       ├── containerization.md   # Docker container feature
+│       └── multi-provider.md     # Multi-provider support
 └── tests/                        # Security tests
     └── test_security.py
 ```

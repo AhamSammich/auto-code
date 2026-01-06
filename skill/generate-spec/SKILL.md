@@ -129,6 +129,28 @@ When user requests different depths:
 - **Standard** (default): All sections with moderate detail
 - **Comprehensive**: Add database_schema, api_endpoints_summary, ui_layout, implementation_steps, success_criteria
 
+## Integration with auto-code
+
+After generating `app_spec.txt`, the user can run:
+
+```bash
+auto-code build ./app_spec.txt
+```
+
+## Completion Message
+
+When you finish generating the app_spec.txt file, show the user:
+
+```
+Done! I've generated app_spec.txt at the project root.
+
+The spec is ready to use:
+
+  auto-code build ./app_spec.txt
+```
+
+IMPORTANT: The correct command is `auto-code build` (the package binary is `auto-code`, not `autonomous-coding`, and it uses subcommands like `build` and `extend`)
+
 ## See Also
 
 - [TEMPLATES.md](TEMPLATES.md) - XML templates by project type and depth

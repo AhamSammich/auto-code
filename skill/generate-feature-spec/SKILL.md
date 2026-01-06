@@ -311,7 +311,7 @@ After generating `features_spec.txt`, the user can run:
 auto-code extend ./features_spec.txt
 ```
 
-Or with an app spec for comparison:
+Or if working from an app spec instead:
 
 ```bash
 auto-code extend --app-spec ./app_spec.txt
@@ -322,3 +322,17 @@ The autonomous agent will:
 2. Create one `feature_list.json` entry per `<feature>` element
 3. Implement ONLY the features listed (no additional recommendations)
 4. Use the provided context (affected_files, steps, criteria) to guide implementation
+
+## Completion Message
+
+When you finish generating the features_spec.txt file, show the user:
+
+```
+Done! I've generated features_spec.txt with [N] features.
+
+The spec is ready to use:
+
+  auto-code extend ./features_spec.txt
+```
+
+IMPORTANT: Do NOT use the old command format `autonomous-coding --mode extend --features-spec`. The correct command is `auto-code extend` (the package binary is `auto-code`, not `autonomous-coding`, and it uses subcommands, not `--mode` flags)

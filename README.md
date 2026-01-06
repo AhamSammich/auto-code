@@ -197,7 +197,6 @@ auto-code install
 
 Then invoke from Claude Code:
 ```
-/auto-code
 /generate-spec
 /generate-feature-spec
 ```

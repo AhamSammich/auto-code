@@ -1,12 +1,12 @@
 ---
 name: generate-feature-spec
-description: Generates features_spec.txt files for use with autonomous-coding extension mode. Analyzes existing codebase and creates structured feature specifications based on user requirements.
+description: Generates features_spec.txt files for use with auto-code extension mode. Analyzes existing codebase and creates structured feature specifications based on user requirements.
 allowed-tools: Read, Glob, Grep, Bash(find:*), Bash(tree:*), Bash(ls:*), Write, AskUserQuestion
 ---
 
 # Generate Feature Specification
 
-Create `features_spec.txt` files for use with the `autonomous-coding` package in extension mode. This skill analyzes an existing codebase and generates a structured XML specification of features to implement.
+Create `features_spec.txt` files for use with the `auto-code` package in extension mode. This skill analyzes an existing codebase and generates a structured XML specification of features to implement.
 
 ## When to Use
 
@@ -303,7 +303,7 @@ Present the generated spec and ask if any adjustments are needed before finalizi
 </features_spec>
 ```
 
-## Integration with autonomous-coding
+## Integration with auto-code
 
 After generating `features_spec.txt`, the user can run:
 

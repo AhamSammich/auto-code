@@ -31,7 +31,7 @@ auto-code build ./spec.txt
 # Run the agent (extension mode - add features to existing project)
 auto-code extend ./features.txt
 
-# Install Claude Code skills (auto-code, generate-spec, generate-feature-spec)
+# Install Claude Code skills (generate-spec, generate-feature-spec)
 auto-code install
 ```
 

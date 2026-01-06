@@ -307,7 +307,6 @@ def install_skills(force: bool = False) -> None:
     for name in installed:
         print(f"  - {name}")
     print("\nAvailable commands in Claude Code:")
-    print("  /auto-code             - Run autonomous coding agent")
     print("  /generate-spec         - Generate app_spec.txt from codebase")
     print("  /generate-feature-spec - Generate features_spec.txt for extension mode")
 

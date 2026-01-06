@@ -276,6 +276,10 @@ Examples:
   auto-code worktree ./experiment --include .env,.mcp_config.json
   auto-code worktree ./new-branch --branch feature/my-feature
   auto-code worktree ./quick-fix --run
+
+Requirements:
+  This command requires access to auto-code source code.
+  Either install as editable (pip install -e .) or set AUTO_CODE_SOURCE env var.
 """,
     )
     _add_worktree_arguments(worktree_parser)

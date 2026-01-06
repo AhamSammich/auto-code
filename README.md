@@ -186,6 +186,11 @@ auto-code worktree ../experiment --run
 - `--no-venv` - Skip Python venv creation
 - `--run` - Auto-run agent after setup
 
+**Requirements:**
+- Requires access to auto-code source code
+- Install as editable: `pip install -e /path/to/auto-code`
+- Or set environment variable: `export AUTO_CODE_SOURCE=/path/to/auto-code`
+
 ### Python Library
 
 ```python
